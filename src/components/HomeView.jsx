@@ -350,16 +350,48 @@ export default function HomeView({
       };
     }
 
-    // Rule 6: Covered the 3 main splits
+    // Rule 6A: Missing Full/Core -> prioritize Full Body / Core
+    if (fullCore === 0) {
+      return {
+        focusArea: 'fullbody',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: Core & Full Body' : 'Core & Full Body',
+        motivo: hasTrainedToday
+          ? `Treino de hoje concluído com sucesso! 🎉 Já trabalhaste pernas, glúteos e superiores. Para completar os 4 grupos da semana na próxima sessão (amanhã), o foco será Core & Full Body!`
+          : 'Excelente! Já trabalhaste pernas, glúteos e superiores esta semana. Para treinares o corpo todo em equilíbrio, o foco ideal de hoje é Core & Full Body!',
+        gymId: 'treino-4',
+      };
+    }
+
+    // Rule 6B: All 4 groups covered at least once, but weeklyGoal (e.g. 5 or 6) not reached yet -> rotate to least-trained group
+    if (glutes <= quads && glutes <= upper) {
+      return {
+        focusArea: 'glutes',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Glúteos' : '2º Estímulo em Glúteos & Posterior',
+        motivo: hasTrainedToday
+          ? `Treino de hoje concluído! 🎉 Já cobriste todos os grupos musculares esta semana. Para o teu próximo treino (${completedThisWeek}/${weeklyGoal} da meta), sugerimos um 2º estímulo em Glúteos & Posterior.`
+          : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para continuares a evoluir rumo à tua meta semanal, sugerimos um 2º estímulo em Glúteos & Posterior.`,
+        gymId: 'treino-2',
+      };
+    }
+
+    if (upper <= quads && upper <= glutes) {
+      return {
+        focusArea: 'upper',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Superiores' : '2º Estímulo em Superiores & Tronco',
+        motivo: hasTrainedToday
+          ? `Treino de hoje concluído! 🎉 Para o teu próximo treino (${completedThisWeek}/${weeklyGoal} da meta), sugerimos equilibrar com um 2º estímulo em Superiores & Braços.`
+          : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para manteres o equilíbrio corporal até à meta semanal, sugerimos hoje Superiores & Tronco.`,
+        gymId: 'treino-3',
+      };
+    }
+
     return {
-      focusArea: 'fullbody',
-      targetLabel: hasTrainedToday ? 'Próxima Sessão: Full Body & Core' : 'Full Body & Core (ou 2º Foco em Glúteos)',
+      focusArea: 'quads',
+      targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Quadríceps' : '2º Estímulo em Quadríceps & Pernas',
       motivo: hasTrainedToday
-        ? `Treino de hoje concluído com sucesso! 🎉 Já cobriste os pilares principais da semana. Para o resto do dia de hoje, a prioridade é o descanso e boa nutrição. Para a tua próxima sessão (amanhã), a sugestão será um Full Body ou um segundo foco em Glúteos.`
-        : isWeekEnd
-        ? 'Incrível! Já cobriste os pilares da semana. O treino ideal para fechar a semana é um Full Body com halteres ou Core/Pilates — ou um segundo estímulo focado em Glúteos!'
-        : 'Excelente ritmo! Já trabalhaste os pilares principais. Podes complementar com um Full Body com halteres, uma sessão dinâmica de Core/Pilates ou um segundo foco em Glúteos.',
-      gymId: 'treino-2',
+        ? `Treino de hoje concluído! 🎉 Para o teu próximo treino (${completedThisWeek}/${weeklyGoal} da meta), sugerimos um 2º estímulo em Quadríceps & Pernas.`
+        : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para continuares rumo à tua meta semanal, sugerimos hoje Quadríceps & Pernas.`,
+      gymId: 'treino-1',
     };
   }, [bodyBalance, hasTrainedToday, todayWorkouts, completedThisWeek, weeklyGoal]);
 
