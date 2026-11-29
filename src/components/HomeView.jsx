@@ -416,8 +416,58 @@ export default function HomeView({
     return match || workouts[0];
   }, [workouts, activeStrategy]);
 
+  // ── Vídeo de Alongamento Pós-Treino Adaptado ao Grupo Muscular Treinado ────
+  const postWorkoutStretchVideo = useMemo(() => {
+    const stretchVideos = YOUTUBE_VIDEOS.filter((v) => v.categoria === 'Mobilidade');
+    if (stretchVideos.length === 0) return YOUTUBE_VIDEOS[0];
+
+    const lastToday = todayWorkouts[0];
+    const combinedText = `${lastToday?.treinoTitulo || ''} ${lastToday?.foco || ''} ${lastToday?.categoria || ''} ${lastToday?.tipo || ''}`.toLowerCase();
+    const tId = (lastToday?.treinoId || '').toLowerCase();
+
+    let desiredStretch = 'fullbody';
+    if (
+      tId === 'treino-1' ||
+      tId === 'treino-2' ||
+      combinedText.includes('quad') ||
+      combinedText.includes('perna') ||
+      combinedText.includes('glúteo') ||
+      combinedText.includes('glute') ||
+      combinedText.includes('booty') ||
+      combinedText.includes('lower') ||
+      combinedText.includes('leg') ||
+      combinedText.includes('caminhada') ||
+      combinedText.includes('corrida') ||
+      combinedText.includes('spinning')
+    ) {
+      desiredStretch = 'lower';
+    } else if (
+      tId === 'treino-3' ||
+      combinedText.includes('superior') ||
+      combinedText.includes('upper') ||
+      combinedText.includes('costas') ||
+      combinedText.includes('ombro') ||
+      combinedText.includes('braço') ||
+      combinedText.includes('arm') ||
+      combinedText.includes('back') ||
+      combinedText.includes('peito')
+    ) {
+      desiredStretch = 'upper';
+    }
+
+    return (
+      stretchVideos.find((v) => v.stretchTarget === desiredStretch) ||
+      stretchVideos.find((v) => v.stretchTarget === 'fullbody') ||
+      stretchVideos[0]
+    );
+  }, [todayWorkouts]);
+
   // ── Recommended Home Video (Smart matching level, favorites, targetArea & feedback) ──
   const recommendedHomeVideo = useMemo(() => {
+    if (hasTrainedToday && postWorkoutStretchVideo) {
+      return postWorkoutStretchVideo;
+    }
+
     const target = activeStrategy.focusArea;
     const favChannelNames = CANAIS_FAVORITOS.map((c) => c.nome.toLowerCase());
     const nivelLower = (profile?.nivel || 'Intermédio').toLowerCase();
@@ -511,7 +561,7 @@ export default function HomeView({
       );
     }
     return pool[0] || YOUTUBE_VIDEOS[0];
-  }, [activeStrategy, likedIds, profile?.nivel, profile?.idade, history, feedbackAnalysis]);
+  }, [activeStrategy, likedIds, profile?.nivel, profile?.idade, history, feedbackAnalysis, hasTrainedToday, postWorkoutStretchVideo]);
 
   // ── Dica Dinâmica do AI Coach (Adaptada ao Vídeo Sugerido, Pesos e Feedback) ───
   const currentAiTip = useMemo(() => {
@@ -1130,14 +1180,40 @@ export default function HomeView({
           ) : (
             <div className="bg-white rounded-3xl p-5 shadow-soft border border-sand-100 space-y-3">
               {hasTrainedToday && (
-                <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <div className="flex-1">
-                    <span className="font-bold block">Treino de hoje já registado!</span>
-                    <span className="text-[11px] text-emerald-700">
-                      {todayWorkouts.map((w) => w.treinoTitulo).join(', ')} • {todayWorkouts[0]?.duracaoMinutos || 30} min
-                    </span>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="flex-1">
+                      <span className="font-bold block">Treino de hoje já registado!</span>
+                      <span className="text-[11px] text-emerald-700">
+                        {todayWorkouts.map((w) => w.treinoTitulo).join(', ')} • {todayWorkouts[0]?.duracaoMinutos || 30} min
+                      </span>
+                    </div>
                   </div>
+
+                  {postWorkoutStretchVideo && (
+                    <div
+                      onClick={() => (onOpenVideo ? onOpenVideo(postWorkoutStretchVideo) : setTab('videos'))}
+                      className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-roseGold-50/70 hover:bg-roseGold-50 border border-roseGold-200/80 cursor-pointer transition group"
+                    >
+                      <img
+                        src={postWorkoutStretchVideo.thumbnail}
+                        alt={postWorkoutStretchVideo.titulo}
+                        className="w-14 h-10 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-roseGold-600 block">
+                          🧘‍♀️ Alongamento Pós-Treino ({postWorkoutStretchVideo.duracao})
+                        </span>
+                        <span className="text-xs font-bold text-sand-500 block truncate">
+                          {postWorkoutStretchVideo.titulo}
+                        </span>
+                      </div>
+                      <div className="w-8 h-8 rounded-xl bg-roseGold-400 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
