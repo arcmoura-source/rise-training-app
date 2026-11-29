@@ -25,9 +25,10 @@ export const getProfilesList = () => {
     if (data) {
       let parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Se NÃO for o domínio da Rita (ex: telemóvel da mãe ou clientes):
-        // Limpar e expurgar automaticamente o 'perfil-rita' caso tenha ficado em cache
-        if (!isRita) {
+        // Se NÃO for o domínio da Rita e NÃO houver sessão Google autenticada (que pode ter restaurado o perfil da Rita do Firestore):
+        // Limpar automaticamente o 'perfil-rita' caso tenha ficado em cache local
+        const hasGoogleSession = !!localStorage.getItem('fit_google_account');
+        if (!isRita && !hasGoogleSession) {
           const filtered = parsed.filter(p => p.id !== 'perfil-rita');
           if (filtered.length !== parsed.length) {
             localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(filtered));
@@ -109,7 +110,8 @@ export const getProfile = () => {
 
     // No domínio de clientes (não-Rita):
     if (!isRita) {
-      if (!activeId || activeId === 'perfil-rita' || !list.some(p => p.id === activeId)) {
+      const hasGoogleSession = !!localStorage.getItem('fit_google_account');
+      if (!activeId || (activeId === 'perfil-rita' && !hasGoogleSession) || !list.some(p => p.id === activeId)) {
         if (list.length > 0) {
           const first = list[0];
           localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, first.id);
@@ -215,8 +217,9 @@ export const getWorkouts = () => {
   try {
     const data = localStorage.getItem(STORAGE_KEYS.WORKOUTS);
 
-    // No domínio de clientes (não-Rita): NUNCA injetar os planos pessoais da Rita
-    if (!isRita) {
+    // No domínio de clientes (não-Rita): NUNCA injetar os planos pessoais da Rita (exceto se a própria Rita entrou com a sua conta Google)
+    const isRitaLoggedIn = !!localStorage.getItem('fit_google_account') && localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) === 'perfil-rita';
+    if (!isRita && !isRitaLoggedIn) {
       if (!data) return [];
       const parsed = JSON.parse(data);
       if (!Array.isArray(parsed)) return [];

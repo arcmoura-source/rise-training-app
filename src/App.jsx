@@ -28,6 +28,18 @@ export default function App() {
   const isRitaBuild = import.meta.env.VITE_APP_TARGET === 'rita' ||
     (typeof window !== 'undefined' && window.location.hostname.includes('rita'));
 
+  const FALLBACK_TEMP_PROFILE = {
+    id: 'perfil-temp',
+    nome: '',
+    peso: 60,
+    massaMuscular: 38,
+    altura: 1.65,
+    objetivo: 'Hipertrofia & Força',
+    ondeTreina: 'both',
+    diasSemanaAlvo: 4,
+    nivel: 'Iniciante',
+  };
+
   const [profiles, setProfiles] = useState(() => getProfilesList());
   const [profile, setProfileState] = useState(() => {
     if (isRitaBuild) {
@@ -40,19 +52,9 @@ export default function App() {
       return saved;
     }
     if (!localStorage.getItem('fit_app_onboarding_completed')) {
-      return {
-        id: 'perfil-temp',
-        nome: '',
-        peso: 60,
-        massaMuscular: 38,
-        altura: 1.65,
-        objetivo: 'Hipertrofia & Força',
-        ondeTreina: 'both',
-        diasSemanaAlvo: 4,
-        nivel: 'Iniciante',
-      };
+      return FALLBACK_TEMP_PROFILE;
     }
-    return saved;
+    return saved || FALLBACK_TEMP_PROFILE;
   });
   const [workouts, setWorkoutsState] = useState(() => getWorkouts());
   const [history, setHistoryState] = useState(() => {
@@ -85,10 +87,16 @@ export default function App() {
     const handleDataSynchronized = () => {
       setProfiles(getProfilesList());
       const current = getProfile();
-      setProfileState(current);
-      setWorkoutsState(getWorkouts());
-      if (current?.id) {
-        setHistoryState(getHistory(current.id));
+      if (current) {
+        setProfileState(current);
+        setWorkoutsState(getWorkouts());
+        if (current.id) {
+          setHistoryState(getHistory(current.id));
+        }
+      } else {
+        setProfileState(FALLBACK_TEMP_PROFILE);
+        setWorkoutsState(getWorkouts());
+        setHistoryState([]);
       }
     };
 
@@ -334,7 +342,7 @@ export default function App() {
           currentTab={currentTab}
           setTab={onTabChange}
           isWorkoutActive={!!activeWorkout}
-          ondeTreina={profile.ondeTreina || 'both'}
+          ondeTreina={profile?.ondeTreina || 'both'}
         />
 
         {/* Rest Timer Modal */}
