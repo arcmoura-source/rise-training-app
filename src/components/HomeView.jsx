@@ -252,9 +252,8 @@ export default function HomeView({
     const isWeekEnd = currentDay === 5 || currentDay === 6; // Sexta ou Sábado
     const todayTitles = todayWorkouts.map((w) => w.treinoTitulo).join(', ') || 'Treino';
 
-    const isAllWorkoutsDone =
-      (quads >= 1 && glutes >= 1 && upper >= 1) ||
-      completedThisWeek >= weeklyGoal;
+    // Apenas considera a meta semanal concluída quando atingir o nº de treinos definido pelo utilizador (ex: 4, 5 ou 6)
+    const isAllWorkoutsDone = completedThisWeek >= weeklyGoal;
 
     // Rule 1: No lower body yet -> prioritize Quads & Legs
     if (quads === 0 && glutes === 0) {
@@ -338,14 +337,14 @@ export default function HomeView({
       };
     }
 
-    // Rule 5: All main categories covered or weekly target reached
-    if (isAllWorkoutsDone || (quads >= 1 && glutes >= 1 && upper >= 1 && fullCore >= 1)) {
+    // Rule 5: Weekly target reached (e.g. 4/4, 5/5, 6/6)
+    if (isAllWorkoutsDone) {
       return {
         focusArea: 'mobility',
         targetLabel: 'Meta Semanal 100% Concluída! 🏆',
         motivo: hasTrainedToday
-          ? `Meta da semana 100% cumprida! 🏆 Parabéns! Já cobriste todos os grupos musculares da semana. Todo o trabalho de hipertrofia por esta semana está concluído com distinção — agora o foco absoluto é descanso merecido, hidratação e sono reparador. Cargas pesadas só na próxima semana!`
-          : 'Meta semanal concluída com chave de ouro! Cobriste o corpo todo a 100%. A sugestão agora é descanso merecido ou uma sessão relaxante de mobilidade e alongamento.',
+          ? `Meta da semana cumprida (${completedThisWeek}/${weeklyGoal} treinos)! 🏆 Parabéns! Atingiste o teu objetivo semanal — agora o foco é descanso merecido, hidratação e sono reparador.`
+          : `Meta semanal concluída (${completedThisWeek}/${weeklyGoal} treinos) com chave de ouro! 🏆 A sugestão agora é descanso merecido ou uma sessão relaxante de mobilidade e alongamento.`,
         gymId: null,
         isAllWorkoutsDone: true,
       };
@@ -1054,11 +1053,11 @@ export default function HomeView({
               </div>
 
               <h3 className="text-base font-bold text-sand-500">
-                Rotinas de Força da Semana Concluídas 🎉
+                Meta de {weeklyGoal} Treinos Concluída 🎉
               </h3>
 
               <p className="text-xs text-sand-400 leading-relaxed">
-                Já cobriste todos os grupos musculares da semana (Quadríceps, Glúteos & Posterior, Superiores e Core). O corpo precisa agora de repouso para consolidar a hipertrofia até ao início da próxima semana!
+                Já completaste todos os teus {weeklyGoal} treinos planeados para esta semana. O corpo precisa agora de repouso para consolidar a recuperação até ao início da próxima semana!
               </p>
 
               <div className="p-3 rounded-2xl bg-cream-50 border border-sand-200 text-xs text-sand-500 space-y-1">
