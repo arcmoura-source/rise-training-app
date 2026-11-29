@@ -22,7 +22,7 @@ import {
   getHistory,
   addWorkoutHistory,
 } from './services/storage';
-import { triggerAutoSyncToGoogleDrive } from './services/googleAuth';
+import { triggerAutoSyncToGoogleDrive, initFirebaseSyncListener } from './services/googleAuth';
 
 export default function App() {
   const isRitaBuild = import.meta.env.VITE_APP_TARGET === 'rita' ||
@@ -118,11 +118,16 @@ export default function App() {
   });
 
   useEffect(() => {
+    // Ativa ouvinte permanente do Firebase Auth e sincronização em tempo real (Firestore)
+    const unsubscribeFirebase = initFirebaseSyncListener();
     // Sincronização automática em segundo plano pouco depois de iniciar a app
     const timer = setTimeout(() => {
       triggerAutoSyncToGoogleDrive(0);
     }, 4500);
-    return () => clearTimeout(timer);
+    return () => {
+      unsubscribeFirebase();
+      clearTimeout(timer);
+    };
   }, []);
 
   const handleStartWorkout = (workout) => {

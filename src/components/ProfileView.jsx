@@ -95,8 +95,15 @@ export default function ProfileView({
     const handleSyncUpdate = (e) => {
       setLastSyncTime(e.detail?.time || getLastAutoSyncTime());
     };
+    const handleAuthChanged = (e) => {
+      setGoogleAccount(e.detail?.user || getSavedGoogleAccount());
+    };
     window.addEventListener('fit_autosync_updated', handleSyncUpdate);
-    return () => window.removeEventListener('fit_autosync_updated', handleSyncUpdate);
+    window.addEventListener('fit_google_auth_changed', handleAuthChanged);
+    return () => {
+      window.removeEventListener('fit_autosync_updated', handleSyncUpdate);
+      window.removeEventListener('fit_google_auth_changed', handleAuthChanged);
+    };
   }, []);
 
   const handleOfficialGoogleLogin = async () => {
@@ -135,34 +142,30 @@ export default function ProfileView({
     }
   };
 
-  const isTokenExpired = Boolean(
-    googleAccount?.expiresAt && Date.now() > googleAccount.expiresAt
-  );
+  const isTokenExpired = false; // Firebase Auth renova a sessão automaticamente sem expirar em 1h
 
   const handleSyncWithDrive = async (forcedAccount = null) => {
     let account = forcedAccount || googleAccount;
-    const tokenIsExpired = !account?.token || (account.expiresAt && Date.now() > account.expiresAt);
 
-    // Se a sessão expirou ou não existe, renovar com login oficial
-    if (tokenIsExpired) {
+    if (!account?.uid && !account?.token) {
       account = await handleOfficialGoogleLogin();
-      if (!account?.token) return;
+      if (!account) return;
     }
 
     setIsExporting(true);
     setBackupStatus({
       type: 'info',
-      message: 'A sincronizar dados com o Google Drive (a descarregar e atualizar treinos)...',
+      message: 'A sincronizar com a nuvem Firebase...',
     });
 
     try {
-      const res = await syncWithGoogleDrive(account.token);
+      const res = await syncWithGoogleDrive(account?.token);
       const nowTime = res.timeString || new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
       setLastSyncTime(nowTime);
 
       const msg = res.newItemsMerged > 0
-        ? `Sincronização concluída com sucesso às ${nowTime}! (${res.newItemsMerged} novo(s) treino(s) restaurados do Drive 🎉)`
-        : `Sincronizado com o Google Drive com sucesso às ${nowTime}! Todos os treinos e pesos estão 100% atualizados.`;
+        ? `Sincronização concluída às ${nowTime}! (${res.newItemsMerged} novo(s) treino(s) restaurados da nuvem 🎉)`
+        : `Sincronizado na nuvem Firebase às ${nowTime}! Todos os treinos e pesos estão 100% atualizados.`;
 
       setBackupStatus({
         type: 'success',
