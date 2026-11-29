@@ -499,6 +499,13 @@ export default function HomeView({
       .filter((h) => (h.tipo === 'video' || h.treinoId) && Number(h.rating) <= 2)
       .map((h) => h.treinoId);
 
+    // Vídeos já feitos recentemente (para evitar repetir sempre os mesmos!)
+    const recentDoneIds = new Set(
+      (history || [])
+        .slice(0, 12)
+        .flatMap((h) => [h.treinoId, h.youtubeId].filter(Boolean))
+    );
+
     // Se o utilizador reportou dor/fadiga ou tem >= 50 anos (não avançado), evitar impacto elevado na recomendação
     const areaPool = YOUTUBE_VIDEOS.filter((v) => {
       if (lowRatedIds.includes(v.id)) return false;
@@ -514,7 +521,11 @@ export default function HomeView({
     const safePool = YOUTUBE_VIDEOS.filter(
       (v) => !lowRatedIds.includes(v.id) && (!(preferLowImpact || feedbackAnalysis?.hasPainOrDiscomfort) || !isHighImpactVideo(v))
     );
-    const pool = areaPool.length > 0 ? areaPool : (safePool.length > 0 ? safePool : YOUTUBE_VIDEOS.filter((v) => !lowRatedIds.includes(v.id)));
+    const basePool = areaPool.length > 0 ? areaPool : (safePool.length > 0 ? safePool : YOUTUBE_VIDEOS.filter((v) => !lowRatedIds.includes(v.id)));
+
+    // Priorizar vídeos NOVOS (ainda não feitos recentemente) para não estar sempre a repetir os mesmos
+    const freshPool = basePool.filter((v) => !recentDoneIds.has(v.id) && !recentDoneIds.has(v.youtubeId));
+    const pool = freshPool.length > 0 ? freshPool : basePool;
 
     // 1. First choice: Liked video matching targetArea and appropriate level
     const likedMatch = pool.find((v) => {
