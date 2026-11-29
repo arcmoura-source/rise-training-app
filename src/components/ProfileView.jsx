@@ -123,7 +123,7 @@ export default function ProfileView({
         setGoogleAccount(res.user);
         setBackupStatus({
           type: 'success',
-          message: `Sessão iniciada como ${res.user.name}! A sincronizar dados com o Google Drive...`,
+          message: `Sessão iniciada como ${res.user.name}! A sincronizar dados na nuvem...`,
         });
         // Sincronização inicial automática imediata
         handleSyncWithDrive(res.user);
@@ -181,7 +181,7 @@ export default function ProfileView({
       } else {
         setBackupStatus({
           type: 'error',
-          message: err.message || 'Erro ao comunicar com o Google Drive. Tenta novamente.',
+          message: err.message || 'Erro ao sincronizar na nuvem. Tenta novamente.',
         });
       }
     } finally {
@@ -201,7 +201,7 @@ export default function ProfileView({
     setIsExporting(true);
     setBackupStatus({
       type: 'info',
-      message: 'A descarregar cópia de segurança do Google Drive...',
+      message: 'A carregar dados da nuvem...',
     });
 
     try {
@@ -209,7 +209,7 @@ export default function ProfileView({
       if (!driveRes.found || !driveRes.backupData) {
         setBackupStatus({
           type: 'error',
-          message: 'Nenhuma cópia de segurança encontrada nesta conta Google.',
+          message: 'Ainda não existem dados guardados nesta conta Google.',
         });
         return;
       }
@@ -221,10 +221,10 @@ export default function ProfileView({
 
       setBackupStatus({
         type: 'success',
-        message: `Cópia restaurada com sucesso do Google Drive! (${res.count} registos recuperados 🎉)`,
+        message: `Dados restaurados com sucesso da nuvem! (${res.count} registos recuperados 🎉)`,
       });
     } catch (err) {
-      console.error('Erro restore drive:', err);
+      console.error('Erro restore:', err);
       if (err.isAuthError) {
         setBackupStatus({
           type: 'error',
@@ -233,7 +233,7 @@ export default function ProfileView({
       } else {
         setBackupStatus({
           type: 'error',
-          message: err.message || 'Falha ao restaurar cópia do Google Drive.',
+          message: err.message || 'Falha ao restaurar dados da nuvem.',
         });
       }
     } finally {
@@ -899,7 +899,7 @@ export default function ProfileView({
                           {googleAccount ? 'Sessão Google Ativa' : 'Login Oficial com a Google'}
                         </span>
                         <span className="text-[10px] text-sand-400 block">
-                          {googleAccount ? 'Conectado à Google Cloud & Drive' : 'Registo seguro e sincronização direta'}
+                          {googleAccount ? 'Sincronizado na nuvem em tempo real' : 'Registo seguro e sincronização direta'}
                         </span>
                       </div>
                     </div>
@@ -1009,13 +1009,13 @@ export default function ProfileView({
                         ) : (
                           <GoogleDriveIcon />
                         )}
-                        <span>{isExporting ? 'A sincronizar com o Google Drive...' : 'Sincronizar no Google Drive'}</span>
+                        <span>{isExporting ? 'A sincronizar na nuvem...' : 'Sincronizar na Nuvem'}</span>
                       </button>
                     </div>
                   ) : (
                     <div className="space-y-3 pt-1">
                       <p className="text-[11px] text-sand-400 leading-relaxed">
-                        Inicia sessão com a tua conta oficial da Google para guardares e sincronizares as cópias de segurança diretamente no teu Google Drive.
+                        Inicia sessão com a tua conta Google para guardares e sincronizares os teus treinos e histórico na nuvem em tempo real.
                       </p>
                       <button
                         type="button"

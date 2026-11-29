@@ -83,10 +83,10 @@ export default function OnboardingQuiz({ onComplete }) {
 
       setRestoreStatus({
         type: 'info',
-        message: `Sessão iniciada como ${res.user.name}. A descarregar treinos do Google Drive...`,
+        message: `Sessão iniciada como ${res.user.name}. A verificar dados na nuvem...`,
       });
 
-      // Descarrega cópia de segurança do Google Drive
+      // Descarrega dados guardados na nuvem Firebase
       const driveRes = await downloadLatestBackupFromGoogleDrive(res.user.token).catch(() => ({ found: false }));
 
       if (driveRes.found && driveRes.backupData) {
@@ -94,7 +94,7 @@ export default function OnboardingQuiz({ onComplete }) {
         localStorage.setItem('fit_app_onboarding_completed', 'true');
         setRestoreStatus({
           type: 'success',
-          message: 'Cópia de segurança encontrada e restaurada com sucesso! A entrar na tua app...',
+          message: 'Dados encontrados e restaurados com sucesso! A entrar na tua app...',
         });
         setTimeout(() => {
           window.location.reload();
@@ -102,13 +102,13 @@ export default function OnboardingQuiz({ onComplete }) {
         return;
       }
 
-      // Se não encontrou cópia de segurança
+      // Se não encontrou dados na nuvem
       const firstName = (res.user.name || '').split(' ')[0] || res.user.name;
       if (firstName) setNome(firstName);
 
       setRestoreStatus({
         type: 'info',
-        message: `Não foi encontrada nenhuma cópia no Drive com esta conta. Podes mudar para a aba "Criar Conta" para configurares o teu plano inicial!`,
+        message: `Ainda não há treinos guardados nesta conta. Muda para a aba "Criar Conta" para configurares o teu plano inicial!`,
       });
     } catch (err) {
       console.warn('Erro ao restaurar da Google:', err);
@@ -289,7 +289,7 @@ export default function OnboardingQuiz({ onComplete }) {
                 Sincronizar com a Google
               </h2>
               <p className="text-xs text-sand-400 leading-relaxed px-2">
-                Entra com a tua conta oficial da Google para recuperares todos os teus treinos, histórico e pesos guardados no Google Drive.
+                Entra com a tua conta Google para recuperares todos os teus treinos, histórico e pesos guardados na nuvem.
               </p>
             </div>
 
@@ -321,7 +321,7 @@ export default function OnboardingQuiz({ onComplete }) {
               ) : (
                 <GoogleLogo />
               )}
-              <span>{isGoogleLoading ? 'A procurar cópia no Google Drive...' : 'Entrar com a Google & Restaurar'}</span>
+              <span>{isGoogleLoading ? 'A iniciar sessão e carregar dados...' : 'Entrar com Google'}</span>
             </button>
 
             {restoreStatus && (
@@ -671,7 +671,7 @@ export default function OnboardingQuiz({ onComplete }) {
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <p className="text-xs text-sand-500 leading-snug">
-                  <span className="font-bold">Totalmente Seguro:</span> O ficheiro é guardado no teu próprio Google Drive pessoal. Apenas tu tens acesso aos teus dados.
+                  <span className="font-bold">Totalmente Seguro:</span> Os teus dados ficam protegidos na tua conta privada na nuvem. Apenas tu tens acesso.
                 </p>
               </div>
               <div className="flex items-start gap-2.5">
