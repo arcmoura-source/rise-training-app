@@ -1007,7 +1007,7 @@ export default function ProfileView({
                         {isExporting ? (
                           <RefreshCw className="w-4 h-4 animate-spin" />
                         ) : (
-                          <GoogleDriveIcon />
+                          <Cloud className="w-4 h-4" />
                         )}
                         <span>{isExporting ? 'A sincronizar na nuvem...' : 'Sincronizar na Nuvem'}</span>
                       </button>
