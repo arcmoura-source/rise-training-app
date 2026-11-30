@@ -183,11 +183,13 @@ export function getFeedbackAdaptedStrategy(
   hasTrainedToday = false,
   todayWorkouts = []
 ) {
+  const cleanTargetLabel = (baseStrategy.targetLabel || '').replace(/^Próxima Sessão:\s*/i, '');
+
   if (!feedbackAnalysis) {
     if (hasTrainedToday) {
       return {
         ...baseStrategy,
-        motivo: `Treino de hoje já registado com sucesso! 🎉 O teu estímulo diário está garantido. Para hoje, a prioridade é o descanso muscular e hidratação. A recomendação abaixo é a previsão para a tua próxima sessão (amanhã): ${baseStrategy.targetLabel}.`,
+        motivo: `Treino de hoje já registado com sucesso! 🎉 O teu estímulo diário está garantido. Para hoje, a prioridade é o descanso muscular e hidratação. A recomendação abaixo é a previsão para a tua próxima sessão (amanhã): ${cleanTargetLabel}.`,
         feedbackNotice: {
           tipo: 'success',
           titulo: 'Treino de hoje concluído ✓',
@@ -236,11 +238,12 @@ export function getFeedbackAdaptedStrategy(
     }
 
     if (hasPainOrDiscomfort) {
+      const adaptedTarget = isLowerBody ? 'Superiores & Tronco' : 'Mobilidade Suave';
       return {
         ...baseStrategy,
         focusArea: isLowerBody ? 'upper' : 'mobility',
-        targetLabel: isLowerBody ? 'Superiores & Tronco (Amanhã)' : 'Mobilidade Suave (Amanhã)',
-        motivo: `Treino de hoje concluído com sucesso! 🎉 Como registaste desconforto articular${feedbackQuote}, agora o segredo é repouso e hidratação para recuperar. Para a tua próxima sessão (amanhã), a recomendação adapta-se para proteger as tuas articulações com foco em ${baseStrategy.targetLabel}.`,
+        targetLabel: `${adaptedTarget} (Amanhã)`,
+        motivo: `Treino de hoje concluído com sucesso! 🎉 Como registaste desconforto articular${feedbackQuote}, agora o segredo é repouso e hidratação para recuperar. Para a tua próxima sessão (amanhã), a recomendação adapta-se para proteger as tuas articulações com foco em ${adaptedTarget}.`,
         feedbackNotice: {
           tipo: 'warning',
           titulo: 'Treino de hoje feito • Proteção articular',
@@ -253,7 +256,7 @@ export function getFeedbackAdaptedStrategy(
     if (isFatigueOrHeavy) {
       return {
         ...baseStrategy,
-        motivo: `Excelente esforço! O teu treino de hoje já está concluído com sucesso. Como sentiste grande exigência física${feedbackQuote}, o foco para o resto do dia é descansar, nutrir e dormir bem. Para a tua próxima sessão (amanhã), a recomendação do plano será ${baseStrategy.targetLabel}.`,
+        motivo: `Excelente esforço! O teu treino de hoje já está concluído com sucesso. Como sentiste grande exigência física${feedbackQuote}, o foco para o resto do dia é descansar, nutrir e dormir bem. Para a tua próxima sessão (amanhã), a recomendação do plano será ${cleanTargetLabel}.`,
         feedbackNotice: {
           tipo: 'info',
           titulo: 'Treino de hoje feito • Recuperação',
@@ -267,7 +270,7 @@ export function getFeedbackAdaptedStrategy(
       const starsStr = '★'.repeat(rating);
       return {
         ...baseStrategy,
-        motivo: `Treino de hoje concluído com nota máxima! 🎉 Fantástica energia (${starsStr}${feedbackQuote}). O teu trabalho muscular por hoje está feito! Para a tua próxima sessão (amanhã), continuaremos esse excelente ritmo com foco em ${baseStrategy.targetLabel}.`,
+        motivo: `Treino de hoje concluído com nota máxima! 🎉 Fantástica energia (${starsStr}${feedbackQuote}). O teu trabalho muscular por hoje está feito! Para a tua próxima sessão (amanhã), continuaremos esse excelente ritmo com foco em ${cleanTargetLabel}.`,
         feedbackNotice: {
           tipo: 'success',
           titulo: 'Treino de hoje concluído ✓',
@@ -279,7 +282,7 @@ export function getFeedbackAdaptedStrategy(
 
     return {
       ...baseStrategy,
-      motivo: `Treino de hoje já registado com sucesso! 🎉 O teu trabalho muscular por hoje está cumprido. Para o resto do dia, a prioridade é descansar, hidratar e alimentar as tuas fibras musculares. Para a tua próxima sessão (amanhã), o foco será ${baseStrategy.targetLabel}.`,
+      motivo: `Treino de hoje já registado com sucesso! 🎉 O teu trabalho muscular por hoje está cumprido. Para o resto do dia, a prioridade é descansar, hidratar e alimentar as tuas fibras musculares. Para a tua próxima sessão (amanhã), o foco será ${cleanTargetLabel}.`,
       feedbackNotice: {
         tipo: 'success',
         titulo: 'Treino de hoje concluído ✓',
