@@ -205,6 +205,36 @@ export default function HomeView({
   const completedThisWeek = weekDays.filter((d) => d.hasWorkout).length;
   const weeklyGoal = profile.diasSemanaAlvo || 4;
 
+  const classifyWorkoutFocus = (w) => {
+    if (!w) return 'fullbody';
+    const title = (w.treinoTitulo || '').toLowerCase();
+    const id = (w.treinoId || '').toLowerCase();
+
+    if (id === 'treino-1' || title.includes('quadríceps') || title.includes('leg day')) return 'quads';
+    if (id === 'treino-2' || title.includes('glúteo') || title.includes('booty')) return 'glutes';
+    if (id === 'treino-3' || title.includes('costas') || title.includes('ombros') || title.includes('superior') || title.includes('upper')) return 'upper';
+
+    const videoMatch = YOUTUBE_VIDEOS.find((v) => v.id === id);
+    if (videoMatch) {
+      if (videoMatch.targetArea === 'quads') return 'quads';
+      if (videoMatch.targetArea === 'glutes') return 'glutes';
+      if (videoMatch.targetArea === 'upper') return 'upper';
+      return 'fullbody';
+    }
+
+    if (title.includes('perna') || title.includes('quad')) return 'quads';
+    if (title.includes('glúteo') || title.includes('booty')) return 'glutes';
+    if (title.includes('superior') || title.includes('arm') || title.includes('costas') || title.includes('braço')) return 'upper';
+    return 'fullbody';
+  };
+
+  // Último foco concluído (para nunca sugerir glúteos logo a seguir a quadríceps ou vice-versa)
+  const lastCompletedFocus = useMemo(() => {
+    if (!history || history.length === 0) return null;
+    const sorted = [...history].sort((a, b) => new Date(b.data || 0) - new Date(a.data || 0));
+    return classifyWorkoutFocus(sorted[0]);
+  }, [history]);
+
   // ── Body Balance Analysis (Treinar o Corpo Todo) ───────────────────────────
   const bodyBalance = useMemo(() => {
     let quads = 0;
@@ -213,31 +243,11 @@ export default function HomeView({
     let fullCore = 0;
 
     thisWeekWorkouts.forEach((w) => {
-      const title = (w.treinoTitulo || '').toLowerCase();
-      const id = (w.treinoId || '').toLowerCase();
-
-      // Check gym workouts
-      if (id === 'treino-1' || title.includes('quadríceps') || title.includes('leg day')) {
-        quads += 1;
-      } else if (id === 'treino-2' || title.includes('glúteo') || title.includes('booty')) {
-        glutes += 1;
-      } else if (id === 'treino-3' || title.includes('costas') || title.includes('ombros') || title.includes('superior') || title.includes('upper')) {
-        upper += 1;
-      } else {
-        // Find in video database to classify
-        const videoMatch = YOUTUBE_VIDEOS.find((v) => v.id === id);
-        if (videoMatch) {
-          if (videoMatch.targetArea === 'quads') quads += 1;
-          else if (videoMatch.targetArea === 'glutes') glutes += 1;
-          else if (videoMatch.targetArea === 'upper') upper += 1;
-          else fullCore += 1;
-        } else {
-          if (title.includes('perna') || title.includes('quad')) quads += 1;
-          else if (title.includes('glúteo') || title.includes('booty')) glutes += 1;
-          else if (title.includes('superior') || title.includes('arm') || title.includes('costas')) upper += 1;
-          else fullCore += 1;
-        }
-      }
+      const focus = classifyWorkoutFocus(w);
+      if (focus === 'quads') quads += 1;
+      else if (focus === 'glutes') glutes += 1;
+      else if (focus === 'upper') upper += 1;
+      else fullCore += 1;
     });
 
     return { quads, glutes, upper, fullCore };
@@ -255,8 +265,18 @@ export default function HomeView({
     // Apenas considera a meta semanal concluída quando atingir o nº de treinos definido pelo utilizador (ex: 4, 5 ou 6)
     const isAllWorkoutsDone = completedThisWeek >= weeklyGoal;
 
-    // Rule 1: No lower body yet -> prioritize Quads & Legs
+    // Rule 1: No lower body yet -> prioritize Quads & Legs (or Upper if last session was lower body)
     if (quads === 0 && glutes === 0) {
+      if ((lastCompletedFocus === 'quads' || lastCompletedFocus === 'glutes') && upper === 0) {
+        return {
+          focusArea: 'upper',
+          targetLabel: hasTrainedToday ? 'Próxima Sessão: Superiores & Braços' : 'Superiores & Braços',
+          motivo: hasTrainedToday
+            ? `Treino de hoje já registado com sucesso! 🎉 Para não fazeres pernas e glúteos em sessões seguidas, na próxima sessão (amanhã) vamos intercalar com Superiores & Braços.`
+            : 'Como o teu último treino foi de pernas/glúteos, hoje intercalamos com Superiores & Braços (Costas, Ombros & Braços) para dar descanso aos membros inferiores.',
+          gymId: 'treino-3',
+        };
+      }
       return {
         focusArea: 'quads',
         targetLabel: hasTrainedToday ? 'Próxima Sessão: Quadríceps & Pernas' : 'Quadríceps & Pernas',
@@ -269,70 +289,58 @@ export default function HomeView({
       };
     }
 
-    // Rule 2: Done quads, but glutes pending -> prioritize Glúteos & Posterior
-    if (quads > 0 && glutes === 0) {
-      return {
-        focusArea: 'glutes',
-        targetLabel: hasTrainedToday ? 'Próxima Sessão: Glúteos & Posterior' : 'Glúteos & Posterior',
-        motivo: hasTrainedToday
-          ? `Treino de hoje já registado com sucesso! 🎉 Para a tua próxima sessão (amanhã), o foco ideal será Glúteos & Posterior (Hip Thrust, RDL e Back Extension) para descansares os quadríceps.`
-          : 'Já deste estímulo em Quadríceps esta semana! O foco ideal agora é Glúteos & Posterior (Hip Thrust, RDL e Back Extension) para descansares os quadríceps.',
-        gymId: 'treino-2',
-      };
-    }
-
-    // Rule 2B: Done glutes first, but quads pending -> prioritize Quadríceps & Pernas
-    if (glutes > 0 && quads === 0) {
-      return {
-        focusArea: 'quads',
-        targetLabel: hasTrainedToday ? 'Próxima Sessão: Quadríceps & Pernas' : 'Quadríceps & Pernas',
-        motivo: hasTrainedToday
-          ? `Treino de hoje já registado com sucesso! 🎉 Para a tua próxima sessão (amanhã), o foco ideal será Quadríceps & Pernas (Leg Press e agachamento) para descansares a cadeia posterior.`
-          : 'Já deste um excelente estímulo em Glúteos & Core esta semana! O foco ideal agora é Quadríceps & Pernas (Leg Press, agachamento e pernas) para descansares a cadeia posterior e equilibrares os membros inferiores.',
-        gymId: 'treino-1',
-      };
-    }
-
-    // Rule 3: Done both lower sessions, but upper body pending -> prioritize Superior / Costas / Braços
-    if (quads > 0 && glutes > 0 && upper === 0) {
+    // Rule 2: Done Quads or Glutes, and Upper Body still pending -> ALWAYS interleave with Braços / Superiores before the next lower session!
+    if ((quads > 0 || glutes > 0) && upper === 0) {
+      const doneLowerLabel = quads > 0 ? 'Quadríceps' : 'Glúteos';
       return {
         focusArea: 'upper',
-        targetLabel: hasTrainedToday ? 'Próxima Sessão: Superiores & Tronco' : 'Superiores (Costas, Ombros & Braços)',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: Superiores & Braços' : 'Superiores & Braços',
         motivo: hasTrainedToday
-          ? `Treino de hoje concluído com sucesso! 🎉 Pernas e glúteos já foram trabalhados. Para a tua próxima sessão (amanhã), o foco será na parte superior (Costas, Ombros & Braços).`
-          : 'Excelente! Pernas e glúteos já foram trabalhados. Para equilibrar o corpo todo e evitar sobrecarga nos membros inferiores, o foco de hoje é na parte superior.',
+          ? `Treino de hoje concluído com sucesso! 🎉 Como já treinaste ${doneLowerLabel}, para não fazeres pernas e glúteos seguidos, na próxima sessão (amanhã) vamos intercalar com Superiores & Braços!`
+          : `Já treinaste ${doneLowerLabel} esta semana! Para não fazeres glúteos e quadríceps seguidos, hoje intercalamos com Superiores & Braços (Costas, Ombros & Braços) enquanto as pernas recuperam.`,
         gymId: 'treino-3',
       };
     }
 
-    // Rule 4: If upper body was done, but glutes or quads missing
-    if (upper > 0 && glutes > 0 && quads === 0) {
-      return {
-        focusArea: 'quads',
-        targetLabel: hasTrainedToday ? 'Próxima Sessão: Quadríceps & Pernas' : 'Quadríceps & Pernas',
-        motivo: hasTrainedToday
-          ? `Treino de hoje concluído com sucesso! 🎉 Para a tua próxima sessão (amanhã), o foco recomendado será Quadríceps & Pernas.`
-          : 'Já treinaste Superiores e Glúteos! Para equilibrares o corpo todo e manteres o plano em dia, o treino recomendado para hoje é Quadríceps & Pernas.',
-        gymId: 'treino-1',
-      };
-    }
+    // Rule 3: Upper already done, and one lower session missing -> if the very last session was lower, interleave Core/Full Body first
     if (upper > 0 && glutes === 0) {
+      if (lastCompletedFocus === 'quads' && fullCore === 0) {
+        return {
+          focusArea: 'fullbody',
+          targetLabel: hasTrainedToday ? 'Próxima Sessão: Core & Full Body' : 'Core & Full Body',
+          motivo: hasTrainedToday
+            ? `Treino de hoje concluído com sucesso! 🎉 Para não fazeres Glúteos logo a seguir a Quadríceps, na próxima sessão (amanhã) intercalamos com Core & Full Body.`
+            : 'Como o teu último treino foi Quadríceps, intercalamos hoje com Core & Full Body antes de avançarmos para Glúteos & Posterior.',
+          gymId: 'treino-4',
+        };
+      }
       return {
         focusArea: 'glutes',
         targetLabel: hasTrainedToday ? 'Próxima Sessão: Glúteos & Posterior' : 'Glúteos & Posterior',
         motivo: hasTrainedToday
-          ? `Treino de hoje concluído com sucesso! 🎉 Para a tua próxima sessão (amanhã), o foco ideal para os teus objetivos será a cadeia posterior e glúteos.`
-          : 'Superiores já foram trabalhados. O foco ideal agora para os teus objetivos é a cadeia posterior e glúteos.',
+          ? `Treino de hoje já registado com sucesso! 🎉 Já intercalaste com superiores — para a tua próxima sessão (amanhã), o foco ideal será Glúteos & Posterior (Hip Thrust, RDL e Back Extension).`
+          : 'Já recuperaste os membros inferiores com Superiores! O foco ideal agora é Glúteos & Posterior (Hip Thrust, RDL e Back Extension).',
         gymId: 'treino-2',
       };
     }
+
     if (upper > 0 && quads === 0) {
+      if (lastCompletedFocus === 'glutes' && fullCore === 0) {
+        return {
+          focusArea: 'fullbody',
+          targetLabel: hasTrainedToday ? 'Próxima Sessão: Core & Full Body' : 'Core & Full Body',
+          motivo: hasTrainedToday
+            ? `Treino de hoje concluído com sucesso! 🎉 Para não fazeres Quadríceps logo a seguir a Glúteos, na próxima sessão (amanhã) intercalamos com Core & Full Body.`
+            : 'Como o teu último treino foi Glúteos, intercalamos hoje com Core & Full Body antes de avançarmos para Quadríceps & Pernas.',
+          gymId: 'treino-4',
+        };
+      }
       return {
         focusArea: 'quads',
         targetLabel: hasTrainedToday ? 'Próxima Sessão: Quadríceps & Pernas' : 'Quadríceps & Pernas',
         motivo: hasTrainedToday
-          ? `Treino de hoje concluído com sucesso! 🎉 Para a tua próxima sessão (amanhã), o estímulo será em Quadríceps & Pernas com Leg Press e agachamento.`
-          : 'Equilíbrio da semana: ativação potente de quadríceps com Leg Press e agachamento.',
+          ? `Treino de hoje já registado com sucesso! 🎉 Já intercalaste com superiores — para a tua próxima sessão (amanhã), o foco ideal será Quadríceps & Pernas (Leg Press e agachamento).`
+          : 'Já recuperaste os membros inferiores com Superiores! O foco ideal agora é Quadríceps & Pernas (Leg Press e agachamento).',
         gymId: 'treino-1',
       };
     }
@@ -362,7 +370,18 @@ export default function HomeView({
       };
     }
 
-    // Rule 6B: All 4 groups covered at least once, but weeklyGoal (e.g. 5 or 6) not reached yet -> rotate to least-trained group
+    // Rule 6B: All 4 groups covered at least once, but weeklyGoal (e.g. 5 or 6) not reached yet -> rotate without back-to-back lower body
+    if (lastCompletedFocus === 'quads' || lastCompletedFocus === 'glutes') {
+      return {
+        focusArea: 'upper',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Superiores & Braços' : '2º Estímulo em Superiores & Braços',
+        motivo: hasTrainedToday
+          ? `Treino de hoje concluído! 🎉 Para o teu próximo treino (${completedThisWeek}/${weeklyGoal} da meta), intercalamos com Superiores & Braços para não sobrecarregar as pernas.`
+          : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Como o último treino foi de pernas/glúteos, hoje intercalamos com Superiores & Braços.`,
+        gymId: 'treino-3',
+      };
+    }
+
     if (glutes <= quads && glutes <= upper) {
       return {
         focusArea: 'glutes',
@@ -377,10 +396,10 @@ export default function HomeView({
     if (upper <= quads && upper <= glutes) {
       return {
         focusArea: 'upper',
-        targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Superiores' : '2º Estímulo em Superiores & Tronco',
+        targetLabel: hasTrainedToday ? 'Próxima Sessão: 2º Foco em Superiores & Braços' : '2º Estímulo em Superiores & Braços',
         motivo: hasTrainedToday
           ? `Treino de hoje concluído! 🎉 Para o teu próximo treino (${completedThisWeek}/${weeklyGoal} da meta), sugerimos equilibrar com um 2º estímulo em Superiores & Braços.`
-          : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para manteres o equilíbrio corporal até à meta semanal, sugerimos hoje Superiores & Tronco.`,
+          : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para manteres o equilíbrio corporal até à meta semanal, sugerimos hoje Superiores & Braços.`,
         gymId: 'treino-3',
       };
     }
@@ -393,7 +412,7 @@ export default function HomeView({
         : `Já cobriste todos os grupos musculares esta semana (${completedThisWeek}/${weeklyGoal} treinos)! Para continuares rumo à tua meta semanal, sugerimos hoje Quadríceps & Pernas.`,
       gymId: 'treino-1',
     };
-  }, [bodyBalance, hasTrainedToday, todayWorkouts, completedThisWeek, weeklyGoal]);
+  }, [bodyBalance, hasTrainedToday, todayWorkouts, completedThisWeek, weeklyGoal, lastCompletedFocus]);
 
   // ── Análise Inteligente do Feedback Recente ──────────────────────────────
   const feedbackAnalysis = useMemo(() => {
