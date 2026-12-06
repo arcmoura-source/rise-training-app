@@ -28,12 +28,10 @@ export async function generateWorkoutWithAi(promptText, profile = {}) {
   const objetivo = profile.objetivo || 'Força, Tonificação & Resistência';
   const ondeTreina = profile.ondeTreina || 'both';
 
-  const apiKey =
-    localStorage.getItem('gemini_api_key') ||
-    (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_GEMINI_API_KEY : '') ||
-    '';
+  const GEMINI_PROXY_URL = 'https://rise-api-livid.vercel.app/api/gemini';
+  const customApiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('gemini_api_key') || '' : '').trim();
 
-  if (apiKey && apiKey.trim()) {
+  if (true) {
     try {
       const systemInstruction = `És o AI Personal Trainer de elite da app Rise, focado no treino de força e tonificação para a ${nome} (nível: ${nivel}, idade: ${idade}, objetivo: ${objetivo}, local: ${ondeTreina}).
 O teu papel é criar uma rotina de treino segura, altamente eficaz e biomecanicamente inteligente com base no pedido da aluna.
@@ -66,21 +64,29 @@ Regras:
 
       for (const model of GEMINI_MODELS) {
         try {
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: systemInstruction }] },
-                contents: [{ role: 'user', parts: [{ text: `Cria o seguinte treino: "${userRequest || 'Treino completo de força'}"` }] }],
-                generationConfig: {
-                  responseMimeType: 'application/json',
-                  temperature: 0.7,
-                },
-              }),
-            }
-          );
+          const payload = {
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: `Cria o seguinte treino: "${userRequest || 'Treino completo de força'}"` }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.7,
+            },
+          };
+
+          const res = customApiKey
+            ? await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                }
+              )
+            : await fetch(GEMINI_PROXY_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model, payload }),
+              });
 
           if (res.ok) {
             const data = await res.json();

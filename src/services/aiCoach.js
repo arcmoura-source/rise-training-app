@@ -39,13 +39,11 @@ export const generateAiAdvice = async (
   });
   const jaTreinouHoje = todayWorkouts.length > 0;
 
-  // ── 1. CHAMADA À GOOGLE GEMINI API (Cascata de Modelos com Memória Multi-Turn) ─
-  const apiKey =
-    localStorage.getItem('gemini_api_key') ||
-    (import.meta.env ? import.meta.env.VITE_GEMINI_API_KEY : '') ||
-    '';
+  // ── 1. CHAMADA À GOOGLE GEMINI API (via Proxy Seguro no Vercel ou chave local opcional) ─
+  const GEMINI_PROXY_URL = 'https://rise-api-livid.vercel.app/api/gemini';
+  const customApiKey = (localStorage.getItem('gemini_api_key') || '').trim();
 
-  if (apiKey && apiKey.trim()) {
+  if (true) {
     try {
       // Construir resumo dos treinos atuais da aluna
       let treinosDesc = '';
@@ -139,19 +137,27 @@ Regras obrigatórias de resposta:
 
       for (const model of candidateModels) {
         try {
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: {
-                  parts: [{ text: systemInstructionText }]
-                },
-                contents
-              })
-            }
-          );
+          const payload = {
+            systemInstruction: {
+              parts: [{ text: systemInstructionText }]
+            },
+            contents
+          };
+
+          const response = customApiKey
+            ? await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                }
+              )
+            : await fetch(GEMINI_PROXY_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model, payload })
+              });
 
           if (response.ok) {
             const data = await response.json();
