@@ -45,18 +45,49 @@ export const generateAiAdvice = async (
 
   if (true) {
     try {
-      // Construir resumo dos treinos atuais da aluna
+      // Construir resumo detalhado dos treinos atuais da aluna (com séries/cargas)
       let treinosDesc = '';
       if (Array.isArray(workouts) && workouts.length > 0) {
         treinosDesc = workouts
           .map((w, idx) => {
-            const exs = w.exercicios ? w.exercicios.map((e) => e.nome).join(', ') : '';
+            const exs = w.exercicios
+              ? w.exercicios
+                  .map((e) => {
+                    const cargas = Array.isArray(e.series) && e.series.length > 0
+                      ? ` (${e.series.map((s) => `${s.peso || 0}kg x${s.reps}`).join(', ')})`
+                      : '';
+                    return `${e.nome}${cargas}`;
+                  })
+                  .join('; ')
+              : '';
             return `- ${w.titulo || `Treino ${idx + 1}`}: ${exs}`;
           })
           .join('\n');
       } else {
         treinosDesc = `- Ainda não tem rotinas de ginásio criadas (treina por vídeos em casa ou está a criar o seu plano).`;
       }
+
+      // Resumo exato dos treinos realizados ESTA SEMANA (Segunda a Domingo)
+      const startOfWeek = new Date(now);
+      const dayOfWeek = startOfWeek.getDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      startOfWeek.setDate(startOfWeek.getDate() + diffToMonday);
+      startOfWeek.setHours(0, 0, 0, 0);
+
+      const weekWorkouts = (history || []).filter((h) => {
+        if (!h.data && !h.date) return false;
+        const hd = new Date(h.data || h.date);
+        return hd >= startOfWeek;
+      });
+      const weekSummaryDesc = weekWorkouts.length > 0
+        ? weekWorkouts
+            .map((w) => {
+              const d = new Date(w.data || w.date);
+              const dia = d.toLocaleDateString('pt-PT', { weekday: 'short', day: '2-digit', month: '2-digit' });
+              return `• ${dia}: ${w.treinoTitulo || 'Treino'}`;
+            })
+            .join('\n')
+        : '• Ainda não registou treinos esta semana.';
 
       // Preparar histórico multi-turn da conversa
       const chatHistory = (conversationHistory || [])
@@ -101,8 +132,11 @@ Perfil real da aluna:
 - Onde treina: ${ondeTreina === 'gym' ? 'Apenas Ginásio' : ondeTreina === 'home' ? 'Apenas Casa (com halteres e tapete)' : 'Ginásio e Casa'}
 - Nível de treino: ${nivel}
 - Meta semanal: ${diasSemanaAlvo} treinos por semana
-Treinos habituais dela no plano:
+Treinos habituais dela no plano (com cargas atuais):
 ${treinosDesc}
+
+Treinos já realizados ESTA SEMANA (${weekWorkouts.length}/${diasSemanaAlvo} da meta):
+${weekSummaryDesc}
 
 Histórico recente de treinos & Feedback real registado pela ${nome}:
 ${historicoRecenteDesc}
