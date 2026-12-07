@@ -25,6 +25,16 @@ function setCorsHeaders(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
+async function fetchWithTimeout(url, options, timeoutMs = 6500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   setCorsHeaders(req, res);
 
@@ -37,8 +47,12 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { model, payload } = req.body || {};
-    if (!model || !ALLOWED_MODEL_RE.test(model) || !payload || typeof payload !== 'object') {
+    const { model, models, payload } = req.body || {};
+    const candidateList = Array.isArray(models) && models.length > 0
+      ? models.filter((m) => typeof m === 'string' && ALLOWED_MODEL_RE.test(m)).slice(0, 4)
+      : (typeof model === 'string' && ALLOWED_MODEL_RE.test(model) ? [model] : []);
+
+    if (candidateList.length === 0 || !payload || typeof payload !== 'object') {
       return res.status(400).json({ error: 'Invalid model or payload' });
     }
 
@@ -47,17 +61,33 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'GEMINI_API_KEY not configured on server' });
     }
 
-    const upstreamRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }
-    );
+    let lastStatus = 502;
+    let lastData = { error: 'Upstream timeout or unavailable' };
 
-    const data = await upstreamRes.json();
-    return res.status(upstreamRes.status).json(data);
+    for (const candidateModel of candidateList) {
+      try {
+        const upstreamRes = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          },
+          6500
+        );
+
+        const data = await upstreamRes.json();
+        if (upstreamRes.ok) {
+          return res.status(200).json(data);
+        }
+        lastStatus = upstreamRes.status;
+        lastData = data;
+      } catch (err) {
+        // Timeout ou erro de rede neste modelo -> tenta imediatamente o próximo
+      }
+    }
+
+    return res.status(lastStatus).json(lastData);
   } catch (err) {
     console.error('rise-api gemini error:', err);
     return res.status(500).json({ error: 'Internal proxy error' });

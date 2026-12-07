@@ -5,13 +5,11 @@
 
 import { getMuscleIcon } from '../utils/muscleIcons';
 
-// Modelos candidatos para cascata de API
+// Modelos candidatos para cascata de API (começa pelo mais rápido e estável)
 const GEMINI_MODELS = [
-  'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
   'gemini-3-flash-preview',
-  'gemini-3.8-flash',
 ];
 
 /**
@@ -62,32 +60,56 @@ Regras:
 2. Séries devem ter pesos iniciais realistas e repetições ajustadas ao objetivo (8-15 reps).
 3. Todas as dicas em Português de Portugal (PT-PT), motivadoras e técnicas.`;
 
-      for (const model of GEMINI_MODELS) {
-        try {
-          const payload = {
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: `Cria o seguinte treino: "${userRequest || 'Treino completo de força'}"` }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.7,
-            },
-          };
+      const payload = {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: `Cria o seguinte treino: "${userRequest || 'Treino completo de força'}"` }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.7,
+        },
+      };
 
-          const res = customApiKey
-            ? await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
-                {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload),
-                }
-              )
-            : await fetch(GEMINI_PROXY_URL, {
+      if (customApiKey) {
+        for (const model of GEMINI_MODELS) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
+              {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ model, payload }),
-              });
-
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+              }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (rawText) {
+                const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                const parsed = JSON.parse(cleaned);
+                if (parsed && parsed.titulo && Array.isArray(parsed.exercicios)) {
+                  return formatGeneratedWorkout(parsed, userRequest);
+                }
+              }
+            }
+          } catch (mErr) {
+            // tenta o próximo modelo
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      } else {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const res = await fetch(GEMINI_PROXY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ models: GEMINI_MODELS, payload }),
+            signal: controller.signal,
+          });
           if (res.ok) {
             const data = await res.json();
             const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -99,8 +121,8 @@ Regras:
               }
             }
           }
-        } catch (mErr) {
-          console.warn(`Tentativa com ${model} falhou, a tentar próximo...`, mErr);
+        } finally {
+          clearTimeout(timer);
         }
       }
     } catch (err) {

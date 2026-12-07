@@ -126,39 +126,62 @@ Regras obrigatórias de resposta:
 7. ESCOPO ESTRITAMENTE LIMITADO A FITNESS & NUTRIÇÃO: O teu papel é exclusivamente ser Personal Trainer e Coach de Fitness/Nutrição.
 8. Usa formatação limpa com tópicos (bullet points) e emojis elegantes para facilitar a leitura no ecrã de telemóvel.`;
 
-      // Cascata inteligente de modelos: se o primeiro atingir limite de cota (429/503), tenta os outros automaticamente
+      // Cascata inteligente de modelos: começa pelo mais rápido e estável (flash-lite)
       const candidateModels = [
-        'gemini-3.5-flash',
         'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
+        'gemini-3.5-flash',
         'gemini-3-flash-preview',
-        'gemini-3.8-flash'
       ];
 
-      for (const model of candidateModels) {
-        try {
-          const payload = {
-            systemInstruction: {
-              parts: [{ text: systemInstructionText }]
-            },
-            contents
-          };
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: systemInstructionText }]
+        },
+        contents,
+        generationConfig: {
+          maxOutputTokens: 900,
+          temperature: 0.7,
+        },
+      };
 
-          const response = customApiKey
-            ? await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
-                {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload)
-                }
-              )
-            : await fetch(GEMINI_PROXY_URL, {
+      if (customApiKey) {
+        for (const model of candidateModels) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          try {
+            const response = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${customApiKey}`,
+              {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ model, payload })
-              });
-
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+              }
+            );
+            if (response.ok) {
+              const data = await response.json();
+              const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (candidateText && candidateText.trim().length > 10) {
+                return candidateText;
+              }
+            }
+          } catch (mErr) {
+            // Continua para o próximo modelo na cascata
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      } else {
+        // Chamada única ao proxy no Vercel (faz o fallback no servidor sem múltiplos round-trips e com timeout de 12s)
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch(GEMINI_PROXY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ models: candidateModels, payload }),
+            signal: controller.signal,
+          });
           if (response.ok) {
             const data = await response.json();
             const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -166,8 +189,8 @@ Regras obrigatórias de resposta:
               return candidateText;
             }
           }
-        } catch (mErr) {
-          // Continua para o próximo modelo na cascata
+        } finally {
+          clearTimeout(timer);
         }
       }
     } catch (err) {
