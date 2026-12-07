@@ -1,4 +1,11 @@
-import { DEFAULT_PROFILE, DEFAULT_WORKOUTS, INITIAL_HISTORY } from '../data/defaultData';
+const DEFAULT_PROFILE = {
+  id: 'default',
+  nome: 'Atleta',
+  objetivo: 'Força, Condicionamento Geral & Resistência',
+  ondeTreina: 'both',
+  diasSemanaAlvo: 4,
+  nivel: 'Intermédio',
+};
 
 const STORAGE_KEYS = {
   PROFILE: 'fit_rita_profile',
@@ -231,98 +238,31 @@ export const getWorkouts = () => {
       return clientOnly;
     }
 
-    if (!data) return DEFAULT_WORKOUTS;
+    if (!data) return [];
     let parsed = JSON.parse(data);
+    if (!Array.isArray(parsed)) return [];
 
-    // Ensure treino-3 is updated with Ana's custom Upper Body exercises
-    const defaultT3 = DEFAULT_WORKOUTS.find(w => w.id === 'treino-3');
-    const existingT3Idx = parsed.findIndex(w => w.id === 'treino-3');
-    if (existingT3Idx === -1) {
-      if (defaultT3) parsed.push(defaultT3);
-    } else if (defaultT3 && (!parsed[existingT3Idx].exercicios || parsed[existingT3Idx].exercicios.length < 7)) {
-      parsed[existingT3Idx] = defaultT3;
+    // Remover Goblet Squat (ex-1-4) do Treino 1 (redundante com Leg Press e Bulgarian)
+    let changed = false;
+    parsed = parsed.map((w) => {
+      if (w.id === 'treino-1' && Array.isArray(w.exercicios)) {
+        const filtered = w.exercicios.filter(
+          (e) => e.id !== 'ex-1-4' && !e.nome?.toLowerCase().includes('goblet squat')
+        );
+        if (filtered.length !== w.exercicios.length) {
+          changed = true;
+          return { ...w, exercicios: filtered };
+        }
+      }
+      return w;
+    });
+
+    if (changed) {
+      saveWorkouts(parsed);
     }
-
-    // Include any other missing default workouts
-    DEFAULT_WORKOUTS.forEach((dw) => {
-      if (!parsed.some((w) => w.id === dw.id)) {
-        parsed.push(dw);
-      }
-    });
-
-    // Synchronize exercise names (English), gifs and ensure Back Extension in Treino 2
-    parsed = parsed.map(w => {
-      const defW = DEFAULT_WORKOUTS.find(dw => dw.id === w.id);
-      if (!defW) return w;
-
-      let currentExs = [...(w.exercicios || [])];
-
-      // Ensure Back Extension is in Treino 2 (after RDL and before Leg Curl)
-      if (w.id === 'treino-2' && !currentExs.some(e => e.nome?.toLowerCase().includes('back extension') || e.id === 'ex-2-3-back-ext')) {
-        const backExtDef = defW.exercicios.find(e => e.id === 'ex-2-3-back-ext');
-        const rdlIdx = currentExs.findIndex(e => e.id === 'ex-2-2' || e.nome?.toLowerCase().includes('rdl') || e.nome?.toLowerCase().includes('romeno'));
-        if (backExtDef) {
-          if (rdlIdx >= 0) {
-            currentExs.splice(rdlIdx + 1, 0, backExtDef);
-          } else {
-            currentExs.unshift(backExtDef);
-          }
-        }
-      }
-
-      // Remover Goblet Squat (ex-1-4) do Treino 1 (redundante com Leg Press e Bulgarian)
-      if (w.id === 'treino-1') {
-        currentExs = currentExs.filter(e => e.id !== 'ex-1-4' && !e.nome?.toLowerCase().includes('goblet squat'));
-      }
-
-      // Ensure Seated Hip Adductor is in Treino 1 (Quadríceps & Pernas)
-      if (w.id === 'treino-1' && !currentExs.some(e => e.nome?.toLowerCase().includes('adduct') || e.id === 'ex-1-5')) {
-        const adductorDef = defW.exercicios.find(e => e.id === 'ex-1-5');
-        if (adductorDef) {
-          currentExs.push(adductorDef);
-        }
-      }
-
-      // Ensure Treino 4 uses Weighted Decline Crunch (5kg, 10kg)
-      if (w.id === 'treino-4') {
-        const defEx4_1 = defW.exercicios.find(e => e.id === 'ex-4-1');
-        const ex41Idx = currentExs.findIndex(e => e.id === 'ex-4-1' || e.nome?.toLowerCase().includes('crunch') || e.nome?.toLowerCase().includes('polia'));
-        if (defEx4_1 && ex41Idx >= 0) {
-          currentExs[ex41Idx] = {
-            ...currentExs[ex41Idx],
-            ...defEx4_1,
-            series: defEx4_1.series
-          };
-        }
-      }
-
-      const updatedEx = currentExs.map(ex => {
-        const defEx = defW.exercicios.find(de => de.id === ex.id) ||
-                      defW.exercicios.find(de => de.nome.toLowerCase() === ex.nome?.toLowerCase());
-        if (defEx) {
-          return {
-            ...ex,
-            nome: defEx.nome,
-            gifUrl: defEx.gifUrl || ex.gifUrl,
-            categoria: defEx.categoria || ex.categoria,
-            dica: defEx.dica || ex.dica,
-            // If it was Lying Leg Curl, force update to Seated Leg Curl gif and cue
-            ...(ex.id === 'ex-2-4' ? {
-              nome: defEx.nome,
-              gifUrl: defEx.gifUrl,
-              dica: defEx.dica,
-            } : {}),
-          };
-        }
-        return ex;
-      });
-      return { ...w, exercicios: updatedEx };
-    });
-
-    saveWorkouts(parsed);
     return parsed;
   } catch (e) {
-    return DEFAULT_WORKOUTS;
+    return [];
   }
 };
 
@@ -358,45 +298,11 @@ export const getHistory = (targetProfileId) => {
       return parsed;
     }
 
-    // Histórico exclusivo da Rita
+    // Histórico sincronizado na nuvem/local
     const data = localStorage.getItem(STORAGE_KEYS.HISTORY);
-    if (!data) {
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(INITIAL_HISTORY));
-      return INITIAL_HISTORY;
-    }
+    if (!data) return [];
     const parsed = JSON.parse(data);
-
-    // Check if the history has Terça (10 Nov), Quarta (11 Nov), Quinta (12 Nov) and Sábado (14 Nov)
-    const hasTerca = parsed.some(h => {
-      const d = new Date(h.data);
-      return d.getFullYear() === 2026 && d.getMonth() === 10 && d.getDate() === 10;
-    });
-    const hasQuarta = parsed.some(h => {
-      const d = new Date(h.data);
-      return d.getFullYear() === 2026 && d.getMonth() === 10 && d.getDate() === 11;
-    });
-    const hasQuinta = parsed.some(h => {
-      const d = new Date(h.data);
-      return d.getFullYear() === 2026 && d.getMonth() === 10 && d.getDate() === 12;
-    });
-    const hasSabado = parsed.some(h => {
-      const d = new Date(h.data);
-      return d.getFullYear() === 2026 && d.getMonth() === 10 && d.getDate() === 14;
-    });
-
-    if (!hasTerca || !hasQuarta || !hasQuinta || !hasSabado) {
-      // Synchronize Rita's stated week
-      const updated = [
-        ...INITIAL_HISTORY,
-        ...parsed.filter(h => {
-          const d = new Date(h.data);
-          // filter out any older conflicting records on this specific week
-          return !(d.getFullYear() === 2026 && d.getMonth() === 10 && (d.getDate() >= 9 && d.getDate() <= 14));
-        })
-      ];
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
-      return updated;
-    }
+    return Array.isArray(parsed) ? parsed : [];
 
     // Ensure Sunday (15 Nov) has the Olivia Lawson Pilates workout and remove it from Monday (16 Nov)
     let needsDateFix = false;
