@@ -57,18 +57,6 @@ export const DEFAULT_WORKOUTS = [
         ]
       },
       {
-        id: "ex-1-4",
-        nome: "Goblet Squat",
-        categoria: "Quadríceps",
-        dica: "Profundidade confortável mantendo a coluna alinhada.",
-        gifUrl: "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/quads/dumbbell-goblet-squat.gif",
-        series: [
-          { serie: 1, peso: 14, reps: 12, concluida: false },
-          { serie: 2, peso: 16, reps: 12, concluida: false },
-          { serie: 3, peso: 18, reps: 10, concluida: false },
-        ]
-      },
-      {
         id: "ex-1-5",
         nome: "Seated Hip Adductor",
         categoria: "Adutores",

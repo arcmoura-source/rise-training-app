@@ -270,6 +270,11 @@ export const getWorkouts = () => {
         }
       }
 
+      // Remover Goblet Squat (ex-1-4) do Treino 1 (redundante com Leg Press e Bulgarian)
+      if (w.id === 'treino-1') {
+        currentExs = currentExs.filter(e => e.id !== 'ex-1-4' && !e.nome?.toLowerCase().includes('goblet squat'));
+      }
+
       // Ensure Seated Hip Adductor is in Treino 1 (Quadríceps & Pernas)
       if (w.id === 'treino-1' && !currentExs.some(e => e.nome?.toLowerCase().includes('adduct') || e.id === 'ex-1-5')) {
         const adductorDef = defW.exercicios.find(e => e.id === 'ex-1-5');
