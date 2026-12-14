@@ -89,14 +89,25 @@ const ACTIVITY_PRESETS = [
     id: 'outro',
     label: 'Outro',
     icon: Sparkles,
-    defaultTitle: 'Atividade Física',
-    defaultDuration: 40,
-    defaultDistance: '',
+    defaultTitle: 'Treino na Elíptica',
+    defaultDuration: 35,
+    defaultDistance: '4.0',
     requiresDistance: false,
-    met: 5.0,
+    met: 7.2,
     tipo: 'Outro',
     foco: 'Condicionamento',
   },
+];
+
+const OTHER_ACTIVITIES = [
+  { id: 'eliptica', label: 'Elíptica', defaultTitle: 'Treino na Elíptica', defaultDuration: 35, met: 7.2, foco: 'Cardio Sem Impacto', supportsDistance: true, defaultDistance: '4.0' },
+  { id: 'escadas', label: 'Escadas / Stairmaster', defaultTitle: 'Escadas / Stairmaster', defaultDuration: 25, met: 8.8, foco: 'Cardio & Glúteos', supportsDistance: false },
+  { id: 'remo', label: 'Remo (Rowing)', defaultTitle: 'Treino de Remo', defaultDuration: 30, met: 7.5, foco: 'Cardio & Costas', supportsDistance: true, defaultDistance: '5.0' },
+  { id: 'natacao', label: 'Natação', defaultTitle: 'Sessão de Natação', defaultDuration: 45, met: 7.0, foco: 'Cardio & Corpo Todo', supportsDistance: true, defaultDistance: '1.2' },
+  { id: 'pilates', label: 'Pilates / Yoga', defaultTitle: 'Aula de Pilates / Yoga', defaultDuration: 45, met: 3.5, foco: 'Core, Postura & Mobilidade', supportsDistance: false },
+  { id: 'danca', label: 'Dança / Zumba', defaultTitle: 'Aula de Dança / Zumba', defaultDuration: 45, met: 6.5, foco: 'Cardio & Ritmo', supportsDistance: false },
+  { id: 'padel', label: 'Padel / Ténis', defaultTitle: 'Jogo de Padel / Ténis', defaultDuration: 60, met: 7.0, foco: 'Agilidade & Cardio', supportsDistance: false },
+  { id: 'personalizada', label: 'Outra (Personalizada)', defaultTitle: 'Atividade Física', defaultDuration: 40, met: 5.0, foco: 'Condicionamento', supportsDistance: false },
 ];
 
 const extractYoutubeId = (url) => {
@@ -129,11 +140,14 @@ export default function AddActivityModal({
   const [youtubeInfo, setYoutubeInfo] = useState(null);
   const [isLoadingVideo, setIsLoadingVideo] = useState(false);
   const [selectedGymWorkoutId, setSelectedGymWorkoutId] = useState('');
+  const [selectedOtherId, setSelectedOtherId] = useState('eliptica');
   const [notes, setNotes] = useState('');
   const [intensity, setIntensity] = useState('Moderada');
 
   const currentPreset =
     ACTIVITY_PRESETS.find((p) => p.id === selectedPresetId) || ACTIVITY_PRESETS[0];
+  const currentOtherActivity =
+    OTHER_ACTIVITIES.find((a) => a.id === selectedOtherId) || OTHER_ACTIVITIES[0];
 
   // Peso corporal do utilizador (default 58 kg)
   const userWeight = profile?.peso ? Number(profile.peso) : 58;
@@ -169,10 +183,11 @@ export default function AddActivityModal({
       return Math.max(15, Math.round((dist * 18 + userWeight * durHours * 2.5) * intensityFactor));
     }
 
-    // 4. Ginásio / Vídeos ou caso sem km: cálculo por MET, intensidade e tempo
-    const est = Math.round(currentPreset.met * intensityFactor * userWeight * durHours);
+    // 4. Ginásio / Vídeos / Outras atividades: cálculo por MET, intensidade e tempo
+    const activeMet = selectedPresetId === 'outro' ? currentOtherActivity.met : currentPreset.met;
+    const est = Math.round(activeMet * intensityFactor * userWeight * durHours);
     return Math.max(10, est);
-  }, [selectedPresetId, distanceKm, duration, intensity, currentPreset.met, userWeight]);
+  }, [selectedPresetId, distanceKm, duration, intensity, currentPreset.met, currentOtherActivity.met, userWeight]);
 
   // Cálculo da velocidade média (km/h)
   const speedKmh = useMemo(() => {
@@ -225,10 +240,24 @@ export default function AddActivityModal({
     } else if (preset.id === 'link') {
       setTitle(youtubeInfo?.title || preset.defaultTitle);
       setDuration(preset.defaultDuration);
+    } else if (preset.id === 'outro') {
+      const other = OTHER_ACTIVITIES.find((a) => a.id === selectedOtherId) || OTHER_ACTIVITIES[0];
+      setTitle(other.defaultTitle);
+      setDuration(other.defaultDuration);
+      setDistanceKm(other.supportsDistance ? (other.defaultDistance || '') : '');
     } else {
       setTitle(preset.defaultTitle);
       setDuration(preset.defaultDuration);
     }
+  };
+
+  const handleSelectOtherActivity = (otherId) => {
+    setSelectedOtherId(otherId);
+    setIsCaloriesCustom(false);
+    const other = OTHER_ACTIVITIES.find((a) => a.id === otherId) || OTHER_ACTIVITIES[0];
+    setTitle(other.defaultTitle);
+    setDuration(other.defaultDuration);
+    setDistanceKm(other.supportsDistance ? (other.defaultDistance || '') : '');
   };
 
   // Quando o utilizador cola um link de vídeo
@@ -303,18 +332,30 @@ export default function AddActivityModal({
 
     const finalCalories = calories !== '' ? Number(calories) : autoEstimatedCalories;
 
+    const resolvedTipo =
+      selectedPresetId === 'outro'
+        ? (currentOtherActivity.id === 'personalizada' ? 'Outro' : currentOtherActivity.label)
+        : currentPreset.tipo;
+    const resolvedFoco =
+      selectedPresetId === 'outro' ? currentOtherActivity.foco : currentPreset.foco;
+
     const newActivity = {
       id: `act-${Date.now()}`,
       data: activityDate.toISOString(),
       treinoTitulo: title.trim(),
-      treinoId: selectedPresetId === 'ginasio' ? selectedGymWorkoutId : `custom-${selectedPresetId}`,
-      tipo: currentPreset.tipo,
+      treinoId:
+        selectedPresetId === 'ginasio'
+          ? selectedGymWorkoutId
+          : selectedPresetId === 'outro'
+          ? `custom-${currentOtherActivity.id}`
+          : `custom-${selectedPresetId}`,
+      tipo: resolvedTipo,
       duracaoMinutos: Number(duration),
       caloriasEstimadas: isNaN(finalCalories) ? autoEstimatedCalories : finalCalories,
       distanciaKm: distanceKm ? parseFloat(distanceKm) : null,
       ritmoPace: paceMinPerKm || null,
       velocidadeKmh: speedKmh ? parseFloat(speedKmh) : null,
-      foco: currentPreset.foco,
+      foco: resolvedFoco,
       link: videoUrl.trim() || null,
       youtubeId: youtubeInfo?.id || extractYoutubeId(videoUrl) || null,
       canal: youtubeInfo?.author || null,
@@ -343,7 +384,8 @@ export default function AddActivityModal({
   const hasDistance =
     selectedPresetId === 'caminhada' ||
     selectedPresetId === 'corrida' ||
-    selectedPresetId === 'spinning';
+    selectedPresetId === 'spinning' ||
+    (selectedPresetId === 'outro' && currentOtherActivity.supportsDistance);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-sand-600/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
@@ -409,6 +451,26 @@ export default function AddActivityModal({
               })}
             </div>
           </div>
+
+          {/* Caso 0: Outro (Seletor de Atividades: Elíptica, Escadas, Remo, Natação, Pilates, Dança, Padel, etc.) */}
+          {selectedPresetId === 'outro' && (
+            <div className="space-y-1.5 p-3 rounded-2xl bg-roseGold-50/50 border border-roseGold-200">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-roseGold-700 block">
+                Escolhe o Tipo de Atividade
+              </label>
+              <select
+                value={selectedOtherId}
+                onChange={(e) => handleSelectOtherActivity(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white border border-roseGold-200 text-xs font-bold text-sand-600 focus:outline-none focus:border-roseGold-400"
+              >
+                {OTHER_ACTIVITIES.map((act) => (
+                  <option key={act.id} value={act.id}>
+                    {act.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Caso 1: Treino em Casa (Link de Vídeo / YouTube) */}
           {selectedPresetId === 'link' && (
