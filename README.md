@@ -7,7 +7,15 @@
 [![Google Drive API](https://img.shields.io/badge/Google_Drive_API-v3_(GIS_OAuth)-34A853?logo=googledrive&logoColor=white)](https://developers.google.com/drive)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> **Live Demo:** [https://rise-grow-glow.vercel.app](https://rise-grow-glow.vercel.app)
+> **Live App:** [https://rise-grow-glow.web.app](https://rise-grow-glow.web.app)
+
+---
+
+## 📸 Screenshots
+
+| Início (Dashboard) | Treinos (Ginásio) | Vídeos | AI Coach | Perfil |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="./screenshots/home.png" width="180" alt="Ecrã Inicial" /> | <img src="./screenshots/workouts.png" width="180" alt="Treinos de Ginásio" /> | <img src="./screenshots/videos.png" width="180" alt="Biblioteca de Vídeos" /> | <img src="./screenshots/coach.png" width="180" alt="AI Coach" /> | <img src="./screenshots/profile.png" width="180" alt="Perfil e Progresso" /> |
 
 ---
 
