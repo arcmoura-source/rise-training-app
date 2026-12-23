@@ -35,6 +35,17 @@ export const deleteProfile = (profileId) => {
     const list = getProfilesList();
     const updated = list.filter((p) => p.id !== profileId);
     localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(updated));
+
+    // Registar ID eliminado para que a sincronização com a nuvem não volte a restaurá-lo
+    try {
+      const deletedRaw = localStorage.getItem('fit_deleted_profile_ids');
+      const deletedList = deletedRaw ? JSON.parse(deletedRaw) : [];
+      if (Array.isArray(deletedList) && !deletedList.includes(profileId)) {
+        deletedList.push(profileId);
+        localStorage.setItem('fit_deleted_profile_ids', JSON.stringify(deletedList));
+      }
+    } catch {}
+
     if (profileId === 'perfil-rita') {
       localStorage.removeItem(STORAGE_KEYS.HISTORY);
       localStorage.removeItem(STORAGE_KEYS.CHAT);

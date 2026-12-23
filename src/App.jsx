@@ -250,8 +250,9 @@ export default function App() {
     const updated = deleteProfile(profileId);
     setProfiles(updated);
     const newActive = getProfile();
-    setProfileState(newActive);
-    setHistoryState(getHistory(newActive.id));
+    setProfileState(newActive || FALLBACK_TEMP_PROFILE);
+    setHistoryState(newActive?.id ? getHistory(newActive.id) : []);
+    triggerAutoSyncToGoogleDrive(300);
   };
 
   const handleSwitchProfile = (profileId) => {

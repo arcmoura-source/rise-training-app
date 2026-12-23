@@ -96,16 +96,23 @@ const mergeCloudAndLocalData = (localPayload = {}, cloudPayload = {}) => {
   });
   mergedPayload['fit_rita_workouts'] = Array.from(workoutMap.values());
 
-  // C) Merge de Perfis (fit_rita_all_profiles)
+  // C) Merge de Perfis (fit_rita_all_profiles) respeitando perfis explicitamente eliminados
+  const localDeleted = Array.isArray(localPayload['fit_deleted_profile_ids']) ? localPayload['fit_deleted_profile_ids'] : [];
+  const cloudDeleted = Array.isArray(cloudPayload['fit_deleted_profile_ids']) ? cloudPayload['fit_deleted_profile_ids'] : [];
+  const deletedSet = new Set([...localDeleted, ...cloudDeleted]);
+  if (deletedSet.size > 0) {
+    mergedPayload['fit_deleted_profile_ids'] = Array.from(deletedSet);
+  }
+
   const localProfiles = Array.isArray(localPayload['fit_rita_all_profiles']) ? localPayload['fit_rita_all_profiles'] : [];
   const cloudProfiles = Array.isArray(cloudPayload['fit_rita_all_profiles']) ? cloudPayload['fit_rita_all_profiles'] : [];
   const profileMap = new Map();
 
   cloudProfiles.forEach((p) => {
-    if (p?.id) profileMap.set(p.id, p);
+    if (p?.id && !deletedSet.has(p.id)) profileMap.set(p.id, p);
   });
   localProfiles.forEach((p) => {
-    if (p?.id) {
+    if (p?.id && !deletedSet.has(p.id)) {
       profileMap.set(p.id, { ...(profileMap.get(p.id) || {}), ...p });
     }
   });
