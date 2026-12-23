@@ -25,9 +25,6 @@ import {
 import { triggerAutoSyncToGoogleDrive, initFirebaseSyncListener } from './services/googleAuth';
 
 export default function App() {
-  const isRitaBuild = import.meta.env.VITE_APP_TARGET === 'rita' ||
-    (typeof window !== 'undefined' && window.location.hostname.includes('rita'));
-
   const FALLBACK_TEMP_PROFILE = {
     id: 'perfil-temp',
     nome: '',
@@ -42,11 +39,7 @@ export default function App() {
 
   const [profiles, setProfiles] = useState(() => getProfilesList());
   const [profile, setProfileState] = useState(() => {
-    if (isRitaBuild) {
-      return getProfile();
-    }
     const saved = getProfile();
-    // In users build, if already has a saved profile with a name, keep it safe and mark onboarding as complete
     if (saved && saved.nome && saved.nome.trim() !== '' && saved.id !== 'perfil-temp') {
       localStorage.setItem('fit_app_onboarding_completed', 'true');
       return saved;
@@ -58,19 +51,12 @@ export default function App() {
   });
   const [workouts, setWorkoutsState] = useState(() => getWorkouts());
   const [history, setHistoryState] = useState(() => {
-    if (isRitaBuild) {
-      return getHistory('perfil-rita');
-    }
     const currentId = getProfile()?.id;
     if (currentId && currentId !== 'perfil-temp') {
       localStorage.setItem('fit_app_onboarding_completed', 'true');
       return getHistory(currentId);
     }
-    if (!localStorage.getItem('fit_app_onboarding_completed')) {
-      return [];
-    }
-    if (!currentId || currentId === 'perfil-rita') return [];
-    return getHistory(currentId);
+    return [];
   });
 
   // Ensure persistent storage so mobile OSes never purge local data
@@ -107,7 +93,7 @@ export default function App() {
   // Automatically synchronize history when active profile changes
   useEffect(() => {
     if (profile?.id) {
-      if (!isRitaBuild && profile.id === 'perfil-temp') {
+      if (profile.id === 'perfil-temp') {
         setHistoryState([]);
       } else {
         setHistoryState(getHistory(profile.id));
@@ -121,7 +107,6 @@ export default function App() {
   const [isTimerOpen, setIsTimerOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(() => {
-    if (isRitaBuild) return true;
     return localStorage.getItem('fit_app_onboarding_completed') === 'true';
   });
 

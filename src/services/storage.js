@@ -17,98 +17,37 @@ const STORAGE_KEYS = {
   SETTINGS: 'fit_rita_settings',
 };
 
-export const isRitaDomain = () => {
-  if (typeof window === 'undefined') return false;
-  return (
-    import.meta.env.VITE_APP_TARGET === 'rita' ||
-    window.location.hostname.includes('rita')
-  );
-};
-
-export const isRitaGoogleAccount = () => {
-  try {
-    const raw = localStorage.getItem('fit_google_account');
-    if (!raw) return false;
-    const acc = JSON.parse(raw);
-    return (acc?.email || '').toLowerCase() === 'arcmoura@gmail.com';
-  } catch {
-    return false;
-  }
-};
+export const isRitaDomain = () => false;
 
 export const getProfilesList = () => {
-  const isRita = isRitaDomain();
-  const isRitaAccount = isRitaGoogleAccount();
   try {
     const data = localStorage.getItem(STORAGE_KEYS.PROFILES_LIST);
     if (data) {
-      let parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Se NÃO for o domínio da Rita e NÃO for a conta Google da própria Rita:
-        // Remover sempre o 'perfil-rita' caso tenha ficado em cache no dispositivo
-        if (!isRita && !isRitaAccount) {
-          const filtered = parsed.filter(p => p.id !== 'perfil-rita');
-          if (filtered.length !== parsed.length) {
-            localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(filtered));
-          }
-          if (filtered.length > 0) return filtered;
-          return [];
-        }
-
-        // Clean up accidental 'rista' profile or accidental onboarding clone
-        const hasBadProfile = parsed.some(
-          p => p.nome?.toLowerCase() === 'rista' ||
-               (p.id !== 'perfil-rita' && p.altura === 1.65 && p.nome?.toLowerCase().includes('rit'))
-        );
-        if (hasBadProfile) {
-          parsed = parsed.filter(
-            p => !(p.nome?.toLowerCase() === 'rista' ||
-                   (p.id !== 'perfil-rita' && p.altura === 1.65 && p.nome?.toLowerCase().includes('rit')))
-          );
-          if (!parsed.some(p => p.id === 'perfil-rita')) {
-            parsed.unshift(DEFAULT_PROFILE);
-          }
-          localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(parsed));
-          localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, 'perfil-rita');
-          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(DEFAULT_PROFILE));
-        } else if (!parsed.some(p => p.id === 'perfil-rita')) {
-          parsed.unshift(DEFAULT_PROFILE);
-          localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(parsed));
-        }
-        return parsed;
-      }
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {}
-
-  if (!isRita) {
-    return [];
-  }
-
-  // Initialize with Rita's profile only on Rita's personal domain
-  const initial = [DEFAULT_PROFILE];
-  localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(initial));
-  localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, 'perfil-rita');
-  localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(DEFAULT_PROFILE));
-  return initial;
+  return [];
 };
 
 export const deleteProfile = (profileId) => {
-  const isRita = isRitaDomain();
-  if (isRita && profileId === 'perfil-rita') return getProfilesList();
   try {
     const list = getProfilesList();
-    const updated = list.filter(p => p.id !== profileId);
+    const updated = list.filter((p) => p.id !== profileId);
     localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(updated));
-    localStorage.removeItem('fit_history_' + profileId);
+    if (profileId === 'perfil-rita') {
+      localStorage.removeItem(STORAGE_KEYS.HISTORY);
+      localStorage.removeItem(STORAGE_KEYS.CHAT);
+    } else {
+      localStorage.removeItem('fit_history_' + profileId);
+      localStorage.removeItem('fit_chat_' + profileId);
+    }
     const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID);
     if (activeId === profileId) {
       const nextActive = updated[0];
       if (nextActive) {
         localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, nextActive.id);
         localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(nextActive));
-      } else if (isRita) {
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, 'perfil-rita');
-        localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(DEFAULT_PROFILE));
       } else {
         localStorage.removeItem(STORAGE_KEYS.ACTIVE_PROFILE_ID);
         localStorage.removeItem(STORAGE_KEYS.PROFILE);
@@ -121,57 +60,19 @@ export const deleteProfile = (profileId) => {
 };
 
 export const getProfile = () => {
-  const isRita = isRitaDomain();
   try {
     const list = getProfilesList();
+    if (list.length === 0) return null;
     const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID);
+    const found = activeId ? list.find((p) => p.id === activeId) : null;
+    if (found) return found;
 
-    // No domínio de clientes (não-Rita), excepto se for a própria conta Google da Rita:
-    if (!isRita && !isRitaGoogleAccount()) {
-      if (!activeId || activeId === 'perfil-rita' || !list.some(p => p.id === activeId)) {
-        if (list.length > 0) {
-          const first = list[0];
-          localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, first.id);
-          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(first));
-          return first;
-        }
-        return null;
-      }
-      const found = list.find((p) => p.id === activeId);
-      if (found) return found;
-      return list[0] || null;
-    }
-
-    // No domínio pessoal da Rita:
-    if (!activeId || !list.some(p => p.id === activeId)) {
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, 'perfil-rita');
-      const rita = list.find(p => p.id === 'perfil-rita') || DEFAULT_PROFILE;
-      localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(rita));
-      return rita;
-    }
-
-    const found = list.find((p) => p.id === activeId);
-    if (found) {
-      if (found.nome?.toLowerCase() === 'rista' || (found.id !== 'perfil-rita' && found.altura === 1.65 && found.nome?.toLowerCase().includes('rit'))) {
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, 'perfil-rita');
-        return DEFAULT_PROFILE;
-      }
-      const rawObj = found.objetivo;
-      const cleanObj = (!rawObj || rawObj === 'Alta Intensidade' || rawObj.toLowerCase().includes('hipertrofia'))
-        ? 'Força, Condicionamento Geral & Resistência'
-        : rawObj;
-      return { ...DEFAULT_PROFILE, ...found, objetivo: cleanObj };
-    }
-
-    const legacy = localStorage.getItem(STORAGE_KEYS.PROFILE);
-    if (legacy) {
-      const parsed = JSON.parse(legacy);
-      return { ...DEFAULT_PROFILE, ...parsed };
-    }
-
-    return list[0] || DEFAULT_PROFILE;
+    const first = list[0];
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, first.id);
+    localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(first));
+    return first;
   } catch (e) {
-    return isRita ? DEFAULT_PROFILE : null;
+    return null;
   }
 };
 
@@ -230,24 +131,8 @@ export const switchActiveProfile = (profileId) => {
 };
 
 export const getWorkouts = () => {
-  const isRita = isRitaDomain();
   try {
     const data = localStorage.getItem(STORAGE_KEYS.WORKOUTS);
-
-    // No domínio de clientes (não-Rita): NUNCA injetar os planos pessoais da Rita (exceto se a própria Rita entrou com a sua conta Google)
-    const isRitaLoggedIn = isRitaGoogleAccount() && localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) === 'perfil-rita';
-    if (!isRita && !isRitaLoggedIn) {
-      if (!data) return [];
-      const parsed = JSON.parse(data);
-      if (!Array.isArray(parsed)) return [];
-      const ritaDefaultIds = new Set(['treino-1', 'treino-2', 'treino-3', 'treino-4']);
-      const clientOnly = parsed.filter((w) => w && !ritaDefaultIds.has(w.id));
-      if (clientOnly.length !== parsed.length) {
-        localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(clientOnly));
-      }
-      return clientOnly;
-    }
-
     if (!data) return [];
     let parsed = JSON.parse(data);
     if (!Array.isArray(parsed)) return [];

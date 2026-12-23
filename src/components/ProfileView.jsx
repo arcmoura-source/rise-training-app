@@ -394,7 +394,7 @@ export default function ProfileView({
               >
                 <span>{p.nome}</span>
                 {isActive && <Check className="w-3 h-3" />}
-                {p.id !== 'perfil-rita' && onDeleteProfile && (
+                {profiles.length > 1 && onDeleteProfile && (
                   <span
                     role="button"
                     onClick={(e) => {
@@ -465,16 +465,14 @@ export default function ProfileView({
               <Edit2 className="w-4 h-4" />
             </button>
 
-            {profile.id !== 'perfil-rita' && (
-              <button
-                type="button"
-                onClick={handleLogoutAndResetOnboarding}
-                className="p-2.5 rounded-2xl text-sand-400 hover:text-rose-500 hover:bg-rose-50 border border-sand-200 transition"
-                title="Sair do perfil / Voltar ao Início"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleLogoutAndResetOnboarding}
+              className="p-2.5 rounded-2xl text-sand-400 hover:text-rose-500 hover:bg-rose-50 border border-sand-200 transition"
+              title="Sair do perfil / Voltar ao Início"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -1032,16 +1030,14 @@ export default function ProfileView({
               </div>
 
               {/* Sair do Perfil / Trocar de Utilizador */}
-              {profile.id !== 'perfil-rita' && (
-                <button
-                  type="button"
-                  onClick={handleLogoutAndResetOnboarding}
-                  className="w-full py-3 px-4 rounded-2xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-xs"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sair do perfil {profile.nome} & Voltar ao Início</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleLogoutAndResetOnboarding}
+                className="w-full py-3 px-4 rounded-2xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-xs"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sair do perfil {profile.nome} & Voltar ao Início</span>
+              </button>
 
               {/* Informações da App e Políticas */}
               <div className="p-3.5 rounded-2xl bg-white border border-sand-200 space-y-2 text-center text-xs text-sand-400 shadow-xs">
