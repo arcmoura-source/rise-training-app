@@ -141,15 +141,28 @@ export const requestGoogleLogin = async () => {
 };
 
 /**
- * Guarda os dados na base de dados Firestore da utilizadora (`users/{uid}`).
+ * Garante que existe uma sessão real ativa no Firebase Auth (evita erros de permission-denied no Firestore).
  */
-export const uploadBackupToGoogleDrive = async (backupData) => {
-  const uid = auth.currentUser?.uid || getSavedGoogleAccount()?.uid;
+export const isFirebaseSessionActive = () => !!auth.currentUser;
+
+const requireAuthenticatedUid = async () => {
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady();
+  }
+  const uid = auth.currentUser?.uid;
   if (!uid) {
-    const err = new Error('Sessão Google inexistente. Por favor inicia sessão novamente.');
+    const err = new Error('A tua sessão Google precisa de ser renovada neste dispositivo. Clica em "Renovar Sessão" para sincronizar.');
     err.isAuthError = true;
     throw err;
   }
+  return uid;
+};
+
+/**
+ * Guarda os dados na base de dados Firestore da utilizadora (`users/{uid}`).
+ */
+export const uploadBackupToGoogleDrive = async (backupData) => {
+  const uid = await requireAuthenticatedUid();
 
   const userDocRef = doc(db, 'users', uid);
   await setDoc(
@@ -174,12 +187,7 @@ export const uploadBackupToGoogleDrive = async (backupData) => {
  * Descarrega os dados mais recentes da base de dados Firestore (`users/{uid}`).
  */
 export const downloadLatestBackupFromGoogleDrive = async () => {
-  const uid = auth.currentUser?.uid || getSavedGoogleAccount()?.uid;
-  if (!uid) {
-    const err = new Error('Sessão Google inexistente.');
-    err.isAuthError = true;
-    throw err;
-  }
+  const uid = await requireAuthenticatedUid();
 
   const userDocRef = doc(db, 'users', uid);
   const snap = await getDoc(userDocRef);
@@ -207,12 +215,7 @@ export const downloadLatestBackupFromGoogleDrive = async () => {
  * 3. Grava localmente e atualiza o Firestore.
  */
 export const syncWithGoogleDrive = async () => {
-  const uid = auth.currentUser?.uid || getSavedGoogleAccount()?.uid;
-  if (!uid) {
-    const err = new Error('Sessão Google inexistente. Inicia sessão novamente.');
-    err.isAuthError = true;
-    throw err;
-  }
+  await requireAuthenticatedUid();
 
   const { exportBackupData, importBackupData } = await import('./storage');
   const localBackup = exportBackupData();

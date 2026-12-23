@@ -13,6 +13,7 @@ import {
   disconnectGoogleAccount,
   getLastAutoSyncTime,
   triggerAutoSyncToGoogleDrive,
+  isFirebaseSessionActive,
 } from '../services/googleAuth';
 import {
   User,
@@ -142,12 +143,12 @@ export default function ProfileView({
     }
   };
 
-  const isTokenExpired = false; // Firebase Auth renova a sessão automaticamente sem expirar em 1h
+  const isTokenExpired = !!googleAccount && !isFirebaseSessionActive();
 
   const handleSyncWithDrive = async (forcedAccount = null) => {
     let account = forcedAccount || googleAccount;
 
-    if (!account?.uid && !account?.token) {
+    if ((!account?.uid && !account?.token) || !isFirebaseSessionActive()) {
       account = await handleOfficialGoogleLogin();
       if (!account) return;
     }
@@ -173,10 +174,17 @@ export default function ProfileView({
       });
     } catch (err) {
       console.error('Erro na sincronização:', err);
-      if (err.isAuthError || err.message?.includes('UNAUTHENTICATED') || err.message?.includes('credential') || err.message?.includes('401')) {
+      if (
+        err.isAuthError ||
+        err.code === 'permission-denied' ||
+        err.message?.includes('UNAUTHENTICATED') ||
+        err.message?.includes('credential') ||
+        err.message?.includes('permissions') ||
+        err.message?.includes('401')
+      ) {
         setBackupStatus({
           type: 'error',
-          message: 'A sessão da Google expirou. Clica em "Renovar Sessão" para voltar a ligar.',
+          message: 'A sessão da Google precisa de ser renovada. Clica em "Renovar Sessão ↻" para voltar a ligar.',
         });
       } else {
         setBackupStatus({
