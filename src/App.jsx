@@ -22,7 +22,7 @@ import {
   getHistory,
   addWorkoutHistory,
 } from './services/storage';
-import { triggerAutoSyncToGoogleDrive, initFirebaseSyncListener } from './services/googleAuth';
+import { triggerAutoSyncToGoogleDrive, initFirebaseSyncListener, requestGoogleLogin, syncWithGoogleDrive } from './services/googleAuth';
 
 export default function App() {
   const FALLBACK_TEMP_PROFILE = {
@@ -109,19 +109,52 @@ export default function App() {
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(() => {
     return localStorage.getItem('fit_app_onboarding_completed') === 'true';
   });
+  const [reauthAccount, setReauthAccount] = useState(null);
+  const [isReauthing, setIsReauthing] = useState(false);
+  const [reauthError, setReauthError] = useState('');
 
   useEffect(() => {
     // Ativa ouvinte permanente do Firebase Auth e sincronização em tempo real (Firestore)
     const unsubscribeFirebase = initFirebaseSyncListener();
+    const handleNeedsReauth = (e) => {
+      if (e?.detail?.account) setReauthAccount(e.detail.account);
+    };
+    const handleAuthChanged = (e) => {
+      if (e?.detail?.user) {
+        setReauthAccount(null);
+        setReauthError('');
+      }
+    };
+    window.addEventListener('fit_needs_reauth', handleNeedsReauth);
+    window.addEventListener('fit_google_auth_changed', handleAuthChanged);
+
     // Sincronização automática em segundo plano pouco depois de iniciar a app
     const timer = setTimeout(() => {
       triggerAutoSyncToGoogleDrive(0);
     }, 4500);
     return () => {
       unsubscribeFirebase();
+      window.removeEventListener('fit_needs_reauth', handleNeedsReauth);
+      window.removeEventListener('fit_google_auth_changed', handleAuthChanged);
       clearTimeout(timer);
     };
   }, []);
+
+  const handleConfirmReauth = async () => {
+    setIsReauthing(true);
+    setReauthError('');
+    try {
+      const res = await requestGoogleLogin();
+      if (res?.success) {
+        await syncWithGoogleDrive().catch(() => {});
+        setReauthAccount(null);
+      }
+    } catch (err) {
+      setReauthError(err?.message || 'Não foi possível confirmar a sessão Google. Tenta novamente.');
+    } finally {
+      setIsReauthing(false);
+    }
+  };
 
   const handleStartWorkout = (workout) => {
     setActiveWorkout(workout);
@@ -336,6 +369,54 @@ export default function App() {
           onClose={() => setIsTimerOpen(false)}
           initialSeconds={90}
         />
+
+        {/* Pop-up automático quando a sessão Google precisa de ser renovada para sincronizar entre dispositivos */}
+        {!showSplash && hasCompletedOnboarding && reauthAccount && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-sand-600/60 backdrop-blur-sm animate-fade-in">
+            <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-roseGold-200 space-y-4 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl font-bold">
+                ☁️
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-extrabold text-sand-600">
+                  Sincronização em Pausa
+                </h3>
+                <p className="text-xs text-sand-400 leading-relaxed">
+                  Confirma novamente o login da tua conta Google (
+                  <span className="font-semibold text-sand-500">
+                    {reauthAccount.email || reauthAccount.name}
+                  </span>
+                  ) para manteres os treinos atualizados entre telemóvel e tablet.
+                </p>
+              </div>
+
+              {reauthError && (
+                <p className="text-[11px] text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2 font-medium">
+                  {reauthError}
+                </p>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleConfirmReauth}
+                  disabled={isReauthing}
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-bold shadow-md transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  {isReauthing ? 'A ligar & sincronizar...' : 'Entrar com Google & Sincronizar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReauthAccount(null)}
+                  disabled={isReauthing}
+                  className="w-full py-2 px-4 rounded-2xl text-xs font-semibold text-sand-400 hover:text-sand-600 transition"
+                >
+                  Mais tarde
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -334,6 +334,10 @@ export const initFirebaseSyncListener = () => {
     }
 
     if (!firebaseUser) {
+      const savedAcc = getSavedGoogleAccount();
+      if (savedAcc) {
+        window.dispatchEvent(new CustomEvent('fit_needs_reauth', { detail: { account: savedAcc } }));
+      }
       return;
     }
 
