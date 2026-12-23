@@ -626,9 +626,9 @@ export default function VideosView({ profile, onLogVideoWorkout, history, initia
       </div>
 
       {/* ── Videos Grid ── */}
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredVideos.length === 0 ? (
-          <div className="text-center py-10 text-sand-400">
+          <div className="text-center py-10 text-sand-400 md:col-span-2">
             <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-30" />
             <p className="text-sm font-semibold">Nenhum vídeo encontrado</p>
             <p className="text-xs mt-1">Tenta outra pesquisa ou adiciona um link do YouTube</p>

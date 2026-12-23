@@ -16,7 +16,7 @@ export default function Navbar({ currentTab, setTab, isWorkoutActive, ondeTreina
 
   return (
     <nav className="shrink-0 z-30 bg-white/95 backdrop-blur-md border-t border-sand-200/80 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-sm">
-      <div className="max-w-md mx-auto flex items-center justify-around">
+      <div className="max-w-md md:max-w-2xl lg:max-w-3xl mx-auto flex items-center justify-around">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = currentTab === tab.id;

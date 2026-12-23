@@ -199,7 +199,7 @@ export default function OnboardingQuiz({ onComplete }) {
   return (
     <div className="fixed inset-0 z-50 bg-cream-100 flex flex-col justify-between overflow-y-auto p-4 sm:p-5 animate-fade-in select-none">
       {/* ── TOP HEADER ── */}
-      <div className="max-w-md w-full mx-auto pt-2 space-y-3">
+      <div className="max-w-md md:max-w-xl w-full mx-auto pt-2 space-y-3">
         {step === 1 ? (
           /* Segmented Tabs no ecrã inicial: Criar Conta vs Já Tenho Conta */
           <div className="space-y-3">
@@ -273,7 +273,7 @@ export default function OnboardingQuiz({ onComplete }) {
       </div>
 
       {/* ── MAIN CONTENT ── */}
-      <div className="max-w-md w-full mx-auto my-auto py-4 space-y-4">
+      <div className="max-w-md md:max-w-xl w-full mx-auto my-auto py-4 space-y-4">
         {/* ── FLUXO PARA QUEM JÁ TEM CONTA (Aba 'restore') ── */}
         {step === 1 && welcomeTab === 'restore' && (
           <div className="space-y-4 animate-fade-in text-center">
@@ -719,7 +719,7 @@ export default function OnboardingQuiz({ onComplete }) {
 
       {/* ── BOTTOM BUTTON (Passos 1 a 5) ── */}
       {!(step === 1 && welcomeTab === 'restore') && step < totalSteps && (
-        <div className="max-w-md w-full mx-auto pb-3 pt-2">
+        <div className="max-w-md md:max-w-xl w-full mx-auto pb-3 pt-2">
           <button
             onClick={handleNext}
             disabled={isFinishing || (step === 1 && !nome.trim())}

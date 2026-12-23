@@ -262,7 +262,7 @@ export default function App() {
 
     return (
     <div className="h-[100dvh] w-full bg-sand-200/40 flex justify-center text-sand-500 font-sans overflow-hidden">
-      <div className="w-full max-w-md h-full bg-cream-100 relative flex flex-col justify-between shadow-none sm:shadow-2xl overflow-hidden pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="w-full lg:max-w-5xl h-full bg-cream-100 relative flex flex-col justify-between shadow-none lg:shadow-2xl overflow-hidden pt-[max(0.75rem,env(safe-area-inset-top))]">
         {/* Splash Screen on app launch */}
         {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
 
@@ -272,7 +272,7 @@ export default function App() {
         )}
 
         {/* Dynamic Content Area */}
-        <div className="flex-1 px-4 sm:px-5 pt-1 pb-3 overflow-y-auto min-h-0">
+        <div className="flex-1 px-4 sm:px-5 md:px-8 pt-1 pb-3 overflow-y-auto min-h-0">
           {activeWorkout ? (
             <WorkoutDetailView
               workout={activeWorkout}
