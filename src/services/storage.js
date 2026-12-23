@@ -425,3 +425,62 @@ export const importBackupData = (backupInput) => {
     throw err;
   }
 };
+
+/**
+ * Procura treinos concluídos guardados noutros IDs de perfil (ex: perfil antigo antes de sair/recriar
+ * ou histórico guardado noutra chave) e junta-os ao perfil ativo atual sem duplicar.
+ */
+export const recoverOrphanedHistory = (targetProfileId, extraCloudPayload = null) => {
+  const activeId = targetProfileId || localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) || 'default';
+  const targetKey = activeId === 'perfil-rita' ? STORAGE_KEYS.HISTORY : `fit_history_${activeId}`;
+
+  const currentList = getHistory(activeId);
+  const seen = new Set(
+    currentList.map((item) => item?.id || `${item?.data || ''}_${item?.treinoTitulo || ''}`)
+  );
+
+  const candidates = [];
+  const collectFromList = (list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const key = item.id || `${item.data || ''}_${item.treinoTitulo || ''}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        candidates.push(item);
+      }
+    });
+  };
+
+  // 1. Verificar todas as chaves fit_history_* e fit_rita_history no localStorage
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && (k.startsWith('fit_history_') || k === STORAGE_KEYS.HISTORY)) {
+      try {
+        collectFromList(JSON.parse(localStorage.getItem(k) || '[]'));
+      } catch {}
+    }
+  }
+
+  // 2. Verificar também no payload do Firestore se disponível
+  if (extraCloudPayload && typeof extraCloudPayload === 'object') {
+    const payload = extraCloudPayload.data && typeof extraCloudPayload.data === 'object'
+      ? extraCloudPayload.data
+      : extraCloudPayload;
+    Object.entries(payload).forEach(([k, val]) => {
+      if (k && (k.startsWith('fit_history_') || k === STORAGE_KEYS.HISTORY)) {
+        collectFromList(val);
+      }
+    });
+  }
+
+  if (candidates.length === 0) {
+    return { recoveredCount: 0, totalCount: currentList.length };
+  }
+
+  const merged = [...currentList, ...candidates].sort(
+    (a, b) => new Date(b.data || 0) - new Date(a.data || 0)
+  );
+  localStorage.setItem(targetKey, JSON.stringify(merged));
+  return { recoveredCount: candidates.length, totalCount: merged.length };
+};

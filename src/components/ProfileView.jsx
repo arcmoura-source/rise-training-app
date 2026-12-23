@@ -245,6 +245,41 @@ export default function ProfileView({
     handleSyncWithDrive();
   };
 
+  const handleRecoverHistory = async () => {
+    setIsExporting(true);
+    try {
+      let cloudData = null;
+      if (googleAccount?.uid || googleAccount?.token) {
+        const cloudRes = await downloadLatestBackupFromGoogleDrive().catch(() => ({ found: false }));
+        if (cloudRes?.found && cloudRes?.backupData) {
+          cloudData = cloudRes.backupData;
+        }
+      }
+      const { recoverOrphanedHistory } = await import('../services/storage');
+      const res = recoverOrphanedHistory(profile?.id, cloudData);
+      if (res.recoveredCount > 0) {
+        window.dispatchEvent(new CustomEvent('fit_data_synchronized', { detail: { count: res.recoveredCount } }));
+        triggerAutoSyncToGoogleDrive(500);
+        setBackupStatus({
+          type: 'success',
+          message: `Recuperados ${res.recoveredCount} treino(s) concluído(s) de registos anteriores! 🎉`,
+        });
+      } else {
+        setBackupStatus({
+          type: 'info',
+          message: 'Não foram encontrados treinos escondidos noutros perfis deste dispositivo ou na tua conta Google.',
+        });
+      }
+    } catch (err) {
+      setBackupStatus({
+        type: 'error',
+        message: 'Não foi possível verificar treinos anteriores agora.',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleDisconnectGoogle = () => {
     disconnectGoogleAccount();
     setGoogleAccount(null);
@@ -1008,6 +1043,16 @@ export default function ProfileView({
                           <Cloud className="w-4 h-4" />
                         )}
                         <span>{isExporting ? 'A sincronizar na nuvem...' : 'Sincronizar na Nuvem'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRecoverHistory}
+                        disabled={isExporting}
+                        className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-cream-50 border border-sand-200 text-sand-600 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.98]"
+                      >
+                        <DownloadCloud className="w-4 h-4 text-roseGold-500" />
+                        <span>Recuperar Treinos de Perfil Anterior</span>
                       </button>
                     </div>
                   ) : (
