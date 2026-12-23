@@ -25,17 +25,28 @@ export const isRitaDomain = () => {
   );
 };
 
+export const isRitaGoogleAccount = () => {
+  try {
+    const raw = localStorage.getItem('fit_google_account');
+    if (!raw) return false;
+    const acc = JSON.parse(raw);
+    return (acc?.email || '').toLowerCase() === 'arcmoura@gmail.com';
+  } catch {
+    return false;
+  }
+};
+
 export const getProfilesList = () => {
   const isRita = isRitaDomain();
+  const isRitaAccount = isRitaGoogleAccount();
   try {
     const data = localStorage.getItem(STORAGE_KEYS.PROFILES_LIST);
     if (data) {
       let parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Se NÃO for o domínio da Rita e NÃO houver sessão Google autenticada (que pode ter restaurado o perfil da Rita do Firestore):
-        // Limpar automaticamente o 'perfil-rita' caso tenha ficado em cache local
-        const hasGoogleSession = !!localStorage.getItem('fit_google_account');
-        if (!isRita && !hasGoogleSession) {
+        // Se NÃO for o domínio da Rita e NÃO for a conta Google da própria Rita:
+        // Remover sempre o 'perfil-rita' caso tenha ficado em cache no dispositivo
+        if (!isRita && !isRitaAccount) {
           const filtered = parsed.filter(p => p.id !== 'perfil-rita');
           if (filtered.length !== parsed.length) {
             localStorage.setItem(STORAGE_KEYS.PROFILES_LIST, JSON.stringify(filtered));
@@ -115,10 +126,9 @@ export const getProfile = () => {
     const list = getProfilesList();
     const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID);
 
-    // No domínio de clientes (não-Rita):
-    if (!isRita) {
-      const hasGoogleSession = !!localStorage.getItem('fit_google_account');
-      if (!activeId || (activeId === 'perfil-rita' && !hasGoogleSession) || !list.some(p => p.id === activeId)) {
+    // No domínio de clientes (não-Rita), excepto se for a própria conta Google da Rita:
+    if (!isRita && !isRitaGoogleAccount()) {
+      if (!activeId || activeId === 'perfil-rita' || !list.some(p => p.id === activeId)) {
         if (list.length > 0) {
           const first = list[0];
           localStorage.setItem(STORAGE_KEYS.ACTIVE_PROFILE_ID, first.id);
@@ -225,7 +235,7 @@ export const getWorkouts = () => {
     const data = localStorage.getItem(STORAGE_KEYS.WORKOUTS);
 
     // No domínio de clientes (não-Rita): NUNCA injetar os planos pessoais da Rita (exceto se a própria Rita entrou com a sua conta Google)
-    const isRitaLoggedIn = !!localStorage.getItem('fit_google_account') && localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) === 'perfil-rita';
+    const isRitaLoggedIn = isRitaGoogleAccount() && localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) === 'perfil-rita';
     if (!isRita && !isRitaLoggedIn) {
       if (!data) return [];
       const parsed = JSON.parse(data);
