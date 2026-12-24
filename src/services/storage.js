@@ -176,39 +176,35 @@ export const saveWorkouts = (workouts) => {
   localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(workouts));
 };
 
+const normalizeHistoryList = (list) => {
+  if (!Array.isArray(list)) return { normalized: [], changed: false };
+  let changed = false;
+  const normalized = list.map((h) => {
+    const t = (h?.treinoTitulo || '').toLowerCase();
+    if (
+      (t.includes('leg') || t.includes('perna') || t.includes('quad')) &&
+      (h.foco === 'HIIT & Alta Intensidade' || h.foco === 'Cardio & Resistência' || h.categoria === 'Alta Intensidade')
+    ) {
+      changed = true;
+      return { ...h, foco: 'Quadríceps & Pernas', categoria: 'Pernas', targetArea: 'quads' };
+    }
+    return h;
+  });
+  return { normalized, changed };
+};
+
 export const getHistory = (targetProfileId) => {
   try {
     const activeId = targetProfileId || localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) || 'perfil-rita';
-
-    // Se o perfil ativo NÃO for o da Rita, carregar o histórico próprio desse utilizador
-    if (activeId !== 'perfil-rita') {
-      const data = localStorage.getItem('fit_history_' + activeId);
-      if (!data) return [];
-      const parsed = JSON.parse(data);
-      if (!Array.isArray(parsed)) return [];
-      let changed = false;
-      const fixed = parsed.map(h => {
-        const d = new Date(h.data);
-        const isOlivia = (h.treinoId === 'yt-ol-1' || (h.treinoTitulo || '').toLowerCase().includes('olivia') || (h.treinoTitulo || '').toLowerCase().includes('deep core'));
-        const isMonday16 = d.getFullYear() === 2026 && d.getMonth() === 10 && d.getDate() === 16;
-        if (isOlivia && isMonday16) {
-          changed = true;
-          return { ...h, data: "2026-11-15T18:30:00.000Z" };
-        }
-        return h;
-      });
-      if (changed) {
-        localStorage.setItem('fit_history_' + activeId, JSON.stringify(fixed));
-        return fixed;
-      }
-      return parsed;
-    }
-
-    // Histórico sincronizado na nuvem/local
-    const data = localStorage.getItem(STORAGE_KEYS.HISTORY);
+    const historyKey = activeId === 'perfil-rita' ? STORAGE_KEYS.HISTORY : 'fit_history_' + activeId;
+    const data = localStorage.getItem(historyKey);
     if (!data) return [];
     const parsed = JSON.parse(data);
-    return Array.isArray(parsed) ? parsed : [];
+    const { normalized, changed } = normalizeHistoryList(parsed);
+    if (changed) {
+      localStorage.setItem(historyKey, JSON.stringify(normalized));
+    }
+    return normalized;
 
     // Ensure Sunday (15 Nov) has the Olivia Lawson Pilates workout and remove it from Monday (16 Nov)
     let needsDateFix = false;

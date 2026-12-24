@@ -207,6 +207,9 @@ export default function HomeView({
 
   const classifyWorkoutFocus = (w) => {
     if (!w) return 'fullbody';
+    if (w.targetArea === 'quads' || w.targetArea === 'glutes' || w.targetArea === 'upper') {
+      return w.targetArea;
+    }
     const title = (w.treinoTitulo || '').toLowerCase();
     const id = (w.treinoId || '').toLowerCase();
 
@@ -222,9 +225,9 @@ export default function HomeView({
       return 'fullbody';
     }
 
-    if (title.includes('perna') || title.includes('quad')) return 'quads';
-    if (title.includes('glúteo') || title.includes('booty')) return 'glutes';
-    if (title.includes('superior') || title.includes('arm') || title.includes('costas') || title.includes('braço')) return 'upper';
+    if (title.includes('glúteo') || title.includes('glute') || title.includes('booty') || title.includes('bunda')) return 'glutes';
+    if (title.includes('perna') || title.includes('quad') || title.includes('leg') || title.includes('lower body')) return 'quads';
+    if (title.includes('superior') || title.includes('upper') || title.includes('arm') || title.includes('costas') || title.includes('braço')) return 'upper';
     return 'fullbody';
   };
 

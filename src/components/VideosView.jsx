@@ -82,11 +82,11 @@ function getCustomVideos() {
           lower.includes('burn')
         );
 
+      const hasLegs = lower.includes('quad') || lower.includes('leg') || lower.includes('perna') || lower.includes('squat') || lower.includes('lower body');
+      const hasGlutes = lower.includes('glute') || lower.includes('booty') || lower.includes('bunda') || lower.includes('glúteo');
+      const hasUpper = lower.includes('upper') || lower.includes('arm') || lower.includes('costas') || lower.includes('ombro') || lower.includes('braço');
+
       if (isExtreme5) {
-        if (updated.categoria !== 'Alta Intensidade') {
-          updated.categoria = 'Alta Intensidade';
-          modified = true;
-        }
         if (updated.nivel !== 'Avançado 🔥🔥') {
           updated.nivel = 'Avançado 🔥🔥';
           modified = true;
@@ -95,12 +95,21 @@ function getCustomVideos() {
           updated.intensidade = 5;
           modified = true;
         }
-        const newFoco = lower.includes('hyrox') ? 'Cardio, Força & Hyrox' : 'HIIT & Alta Intensidade';
-        if (updated.foco !== newFoco) {
-          updated.foco = newFoco;
-          modified = true;
-        }
-        updated.targetArea = 'fullbody';
+        const newTarget = hasGlutes ? 'glutes' : hasLegs ? 'quads' : hasUpper ? 'upper' : 'fullbody';
+        const newCategoria = hasGlutes ? 'Glúteos' : hasLegs ? 'Pernas' : hasUpper ? 'Força' : 'Alta Intensidade';
+        const newFoco = hasGlutes
+          ? 'Glúteos & Cadeia Posterior'
+          : hasLegs
+          ? 'Quadríceps & Pernas'
+          : hasUpper
+          ? 'Membros Superiores & Postura'
+          : lower.includes('hyrox')
+          ? 'Cardio, Força & Hyrox'
+          : 'HIIT & Alta Intensidade';
+
+        if (updated.categoria !== newCategoria) { updated.categoria = newCategoria; modified = true; }
+        if (updated.foco !== newFoco) { updated.foco = newFoco; modified = true; }
+        if (updated.targetArea !== newTarget) { updated.targetArea = newTarget; modified = true; }
       } else if (isCardio4) {
         if (updated.categoria !== 'Alta Intensidade') {
           updated.categoria = 'Alta Intensidade';
@@ -324,6 +333,7 @@ export default function VideosView({ profile, onLogVideoWorkout, history, initia
       tipo: 'video',
       foco: feedbackVideo.foco,
       categoria: feedbackVideo.categoria,
+      targetArea: feedbackVideo.targetArea || null,
       rating: Number(rating) || 5,
       avaliacao: Number(rating) || 5,
       feedback: feedbackText,
@@ -414,7 +424,38 @@ export default function VideosView({ profile, onLogVideoWorkout, history, initia
         let nivel = 'Puxado 🔥';
         let intensidade = 4;
 
-        if (
+        // 1. Detetar área muscular primeiro (para que "Tabata Legs" seja Legs e não Cardio)
+        if (lower.includes('glute') || lower.includes('booty') || lower.includes('bunda') || lower.includes('glúteo') || lower.includes('hip thrust')) {
+          categoria = 'Glúteos';
+          targetArea = 'glutes';
+          foco = 'Glúteos & Cadeia Posterior';
+          nivel = lower.includes('killer') || lower.includes('heavy') || lower.includes('tabata') || lower.includes('hiit') ? 'Muito Intenso 🔥🔥' : 'Puxado 🔥';
+          intensidade = lower.includes('killer') || lower.includes('heavy') || lower.includes('tabata') || lower.includes('hiit') ? 5 : 4;
+        } else if (lower.includes('quad') || lower.includes('leg') || lower.includes('perna') || lower.includes('squat') || lower.includes('lower body')) {
+          categoria = 'Pernas';
+          targetArea = 'quads';
+          foco = 'Quadríceps & Pernas';
+          nivel = lower.includes('tabata') || lower.includes('hiit') || lower.includes('killer') ? 'Avançado 🔥🔥' : 'Intenso 🔥';
+          intensidade = lower.includes('tabata') || lower.includes('hiit') || lower.includes('killer') ? 5 : 4;
+        } else if (lower.includes('upper') || lower.includes('arm') || lower.includes('costas') || lower.includes('ombro') || lower.includes('braço') || lower.includes('back')) {
+          categoria = 'Força';
+          targetArea = 'upper';
+          foco = 'Membros Superiores & Postura';
+          nivel = 'Puxado 🔥';
+          intensidade = 4;
+        } else if (lower.includes('pilates')) {
+          categoria = 'Pilates';
+          targetArea = 'fullCore';
+          foco = 'Pilates & Fortalecimento do Core';
+          nivel = 'Moderado ✨';
+          intensidade = 3;
+        } else if (lower.includes('stretch') || lower.includes('mobility') || lower.includes('alongamento') || lower.includes('mobilidade') || lower.includes('yoga')) {
+          categoria = 'Mobilidade';
+          targetArea = 'fullCore';
+          foco = 'Mobilidade Ativa & Flexibilidade';
+          nivel = 'Suave ✨';
+          intensidade = 1;
+        } else if (
           lower.includes('hyrox') ||
           lower.includes('hiit') ||
           lower.includes('tabata')
@@ -434,36 +475,6 @@ export default function VideosView({ profile, onLogVideoWorkout, history, initia
           foco = 'Cardio & Resistência';
           nivel = 'Puxado 🔥';
           intensidade = 4;
-        } else if (lower.includes('pilates')) {
-          categoria = 'Pilates';
-          targetArea = 'fullCore';
-          foco = 'Pilates & Fortalecimento do Core';
-          nivel = 'Moderado ✨';
-          intensidade = 3;
-        } else if (lower.includes('glute') || lower.includes('booty') || lower.includes('bunda') || lower.includes('glúteo') || lower.includes('hip thrust')) {
-          categoria = 'Glúteos';
-          targetArea = 'glutes';
-          foco = 'Glúteos & Cadeia Posterior';
-          nivel = lower.includes('killer') || lower.includes('heavy') ? 'Muito Intenso 🔥🔥' : 'Puxado 🔥';
-          intensidade = lower.includes('killer') || lower.includes('heavy') ? 5 : 4;
-        } else if (lower.includes('quad') || lower.includes('leg') || lower.includes('perna') || lower.includes('squat')) {
-          categoria = 'Força';
-          targetArea = 'quads';
-          foco = 'Quadríceps & Pernas';
-          nivel = 'Intenso 🔥';
-          intensidade = 4;
-        } else if (lower.includes('upper') || lower.includes('arm') || lower.includes('costas') || lower.includes('ombro') || lower.includes('braço') || lower.includes('back')) {
-          categoria = 'Força';
-          targetArea = 'upper';
-          foco = 'Membros Superiores & Postura';
-          nivel = 'Puxado 🔥';
-          intensidade = 4;
-        } else if (lower.includes('stretch') || lower.includes('mobility') || lower.includes('alongamento') || lower.includes('mobilidade') || lower.includes('yoga')) {
-          categoria = 'Mobilidade';
-          targetArea = 'fullCore';
-          foco = 'Mobilidade Ativa & Flexibilidade';
-          nivel = 'Suave ✨';
-          intensidade = 1;
         }
 
         const previewItem = {
