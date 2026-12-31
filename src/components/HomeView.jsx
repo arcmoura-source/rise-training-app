@@ -417,6 +417,83 @@ export default function HomeView({
     };
   }, [bodyBalance, hasTrainedToday, todayWorkouts, completedThisWeek, weeklyGoal, lastCompletedFocus]);
 
+  // ── Previsão de Treino Sugerido por Dia da Semana (Domingo a Sábado) ────────
+  const suggestedWorkoutByDayIndex = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    let q = bodyBalance.quads;
+    let g = bodyBalance.glutes;
+    let u = bodyBalance.upper;
+    let fc = bodyBalance.fullCore;
+    let total = completedThisWeek;
+    let lastFocus = lastCompletedFocus;
+
+    const focusMeta = {
+      quads: { emoji: '🦵', label: 'Quadríceps & Pernas', detail: 'Foco em pernas e força base' },
+      glutes: { emoji: '🍑', label: 'Glúteos & Posterior', detail: 'Foco em cadeia posterior e glúteos' },
+      upper: { emoji: '💪', label: 'Superiores & Braços', detail: 'Costas, ombros, braços e postura' },
+      fullbody: { emoji: '⚡', label: 'Core & Full Body', detail: 'Estabilidade, core e corpo todo' },
+    };
+
+    return weekDays.map((d) => {
+      const dStart = new Date(d.date);
+      dStart.setHours(0, 0, 0, 0);
+      if (d.hasWorkout || dStart < todayStart) return null;
+
+      if (total >= weeklyGoal) {
+        return {
+          emoji: '🛌',
+          label: 'Descanso ou Mobilidade Suave',
+          detail: `Meta semanal (${weeklyGoal}/${weeklyGoal}) atingida!`,
+          isRest: true,
+        };
+      }
+
+      let pick = 'quads';
+      if (q === 0 && g === 0) {
+        pick = (lastFocus === 'quads' || lastFocus === 'glutes') && u === 0 ? 'upper' : 'quads';
+      } else if ((q > 0 || g > 0) && u === 0) {
+        pick = 'upper';
+      } else if (u > 0 && g === 0) {
+        pick = lastFocus === 'quads' && fc === 0 ? 'fullbody' : 'glutes';
+      } else if (u > 0 && q === 0) {
+        pick = lastFocus === 'glutes' && fc === 0 ? 'fullbody' : 'quads';
+      } else if (fc === 0) {
+        pick = 'fullbody';
+      } else if (lastFocus === 'quads' || lastFocus === 'glutes') {
+        pick = 'upper';
+      } else if (g <= q && g <= u) {
+        pick = 'glutes';
+      } else if (u <= q && u <= g) {
+        pick = 'upper';
+      } else {
+        pick = 'quads';
+      }
+
+      total += 1;
+      lastFocus = pick;
+      if (pick === 'quads') q += 1;
+      else if (pick === 'glutes') g += 1;
+      else if (pick === 'upper') u += 1;
+      else fc += 1;
+
+      return { ...focusMeta[pick], focusArea: pick, isRest: false };
+    });
+  }, [weekDays, bodyBalance, completedThisWeek, weeklyGoal, lastCompletedFocus]);
+
+  const selectedDayIndex = useMemo(() => {
+    const idx = weekDays.findIndex(
+      (d) =>
+        d.date.getDate() === selectedDate.getDate() &&
+        d.date.getMonth() === selectedDate.getMonth() &&
+        d.date.getFullYear() === selectedDate.getFullYear()
+    );
+    return idx >= 0 ? idx : 0;
+  }, [weekDays, selectedDate]);
+
+  const selectedDaySuggestion = suggestedWorkoutByDayIndex[selectedDayIndex] || null;
+
   // ── Análise Inteligente do Feedback Recente ──────────────────────────────
   const feedbackAnalysis = useMemo(() => {
     return analyzeRecentFeedback(history);
@@ -891,7 +968,32 @@ export default function HomeView({
               </div>
             </div>
           ) : (
-            <div className="p-3.5 rounded-2xl bg-cream-50/70 border border-dashed border-sand-300/80 text-center space-y-2">
+            <div className="p-3.5 rounded-2xl bg-cream-50/70 border border-dashed border-sand-300/80 text-center space-y-2.5">
+              {selectedDaySuggestion && (
+                <div
+                  className={`p-2.5 rounded-2xl border text-left flex items-center gap-2.5 ${
+                    selectedDaySuggestion.isRest
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-roseGold-50/80 border-roseGold-200'
+                  }`}
+                >
+                  <span className="text-lg shrink-0">{selectedDaySuggestion.emoji}</span>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-roseGold-600 block">
+                      {selectedDayData.isToday
+                        ? 'Sugestão para Hoje'
+                        : `Treino Sugerido (${selectedDayData.fullDayName})`}
+                    </span>
+                    <span className="text-xs font-extrabold text-sand-600 block truncate">
+                      {selectedDaySuggestion.label}
+                    </span>
+                    <span className="text-[11px] text-sand-400 block truncate">
+                      {selectedDaySuggestion.detail}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <span className="text-xs text-sand-400 block">
                 {selectedDayData.isToday
                   ? 'Ainda não registaste nenhum treino hoje.'
