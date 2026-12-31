@@ -520,10 +520,10 @@ export default function OnboardingQuiz({ onComplete }) {
                 Rotina & Nível
               </span>
               <h2 className="text-2xl font-black text-sand-500 tracking-tight">
-                Quantos dias queres treinar?
+                Quantos treinos por semana queres fazer?
               </h2>
               <p className="text-xs text-sand-400">
-                Definiremos a tua meta semanal com base nisto.
+                Compromete-te com a tua meta — vamos adaptar as sugestões para cobrires o corpo todo!
               </p>
             </div>
 
