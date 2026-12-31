@@ -25,13 +25,14 @@ export async function generateWorkoutWithAi(promptText, profile = {}) {
   const idade = profile.idade ? `${profile.idade} anos` : 'Não informada';
   const objetivo = profile.objetivo || 'Força, Tonificação & Resistência';
   const ondeTreina = profile.ondeTreina || 'both';
+  const lowImpact = Boolean(profile.lowImpact);
 
   const GEMINI_PROXY_URL = 'https://rise-api-livid.vercel.app/api/gemini';
   const customApiKey = (typeof localStorage !== 'undefined' ? localStorage.getItem('gemini_api_key') || '' : '').trim();
 
   if (true) {
     try {
-      const systemInstruction = `És o AI Personal Trainer de elite da app Rise, focado no treino de força e tonificação para a ${nome} (nível: ${nivel}, idade: ${idade}, objetivo: ${objetivo}, local: ${ondeTreina}).
+      const systemInstruction = `És o AI Personal Trainer de elite da app Rise, focado no treino de força e tonificação para a ${nome} (nível: ${nivel}, idade: ${idade}, objetivo: ${objetivo}, local: ${ondeTreina}${lowImpact ? ', preferência: LOW IMPACT / sem saltos' : ''}).
 O teu papel é criar uma rotina de treino segura, altamente eficaz e biomecanicamente inteligente com base no pedido da aluna.
 
 DEVES RESPONDER ESTRITAMENTE EM JSON VÁLIDO (sem blocos markdown \`\`\`json, apenas o JSON puro) com a seguinte estrutura:
@@ -58,7 +59,7 @@ DEVES RESPONDER ESTRITAMENTE EM JSON VÁLIDO (sem blocos markdown \`\`\`json, ap
 Regras:
 1. Inclui entre 4 a 6 exercícios que façam sentido juntos.
 2. Séries devem ter pesos iniciais realistas e repetições ajustadas ao objetivo (8-15 reps).
-3. Todas as dicas em Português de Portugal (PT-PT), motivadoras e técnicas.`;
+3. Todas as dicas em Português de Portugal (PT-PT), motivadoras e técnicas.${lowImpact ? '\n4. REGRA OBRIGATÓRIA LOW IMPACT: NÃO incluas saltos, pliométricos, burpees, jump squats ou exercícios de alto impacto articular. Escolhe apenas movimentos controlados e de baixo impacto.' : ''}`;
 
       const payload = {
         systemInstruction: { parts: [{ text: systemInstruction }] },

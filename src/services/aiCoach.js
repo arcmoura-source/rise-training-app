@@ -23,6 +23,7 @@ export const generateAiAdvice = async (
   const objetivo = profile?.objetivo || 'Força, Condicionamento Geral & Resistência';
   const ondeTreina = profile?.ondeTreina || 'both';
   const nivel = profile?.nivel || 'Intermédio';
+  const lowImpact = Boolean(profile?.lowImpact);
 
   const historicoRecenteDesc = formatHistoryForAi(history, 5);
   const feedbackAnalysis = analyzeRecentFeedback(history);
@@ -132,6 +133,7 @@ Perfil real da aluna:
 - Onde treina: ${ondeTreina === 'gym' ? 'Apenas Ginásio' : ondeTreina === 'home' ? 'Apenas Casa (com halteres e tapete)' : 'Ginásio e Casa'}
 - Nível de treino: ${nivel}
 - Meta semanal: ${diasSemanaAlvo} treinos por semana
+- Preferência de impacto: ${lowImpact ? 'LOW IMPACT (sem saltos nem exercícios de alto impacto articular)' : 'Normal'}
 Treinos habituais dela no plano (com cargas atuais):
 ${treinosDesc}
 

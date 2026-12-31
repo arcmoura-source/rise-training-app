@@ -5,6 +5,7 @@ const DEFAULT_PROFILE = {
   ondeTreina: 'both',
   diasSemanaAlvo: 4,
   nivel: 'Intermédio',
+  lowImpact: false,
 };
 
 const STORAGE_KEYS = {
@@ -118,6 +119,7 @@ export const createNewProfile = (newProfileData) => {
     ondeTreina: newProfileData.ondeTreina || 'both',
     diasSemanaAlvo: parseInt(newProfileData.diasSemanaAlvo) || 3,
     nivel: newProfileData.nivel || 'Iniciante',
+    lowImpact: Boolean(newProfileData.lowImpact),
   };
 
   const list = getProfilesList();

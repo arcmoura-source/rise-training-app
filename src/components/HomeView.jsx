@@ -438,19 +438,32 @@ export default function HomeView({
     return match || workouts[0];
   }, [workouts, activeStrategy]);
 
-  // ── Vídeo de Alongamento Pós-Treino Adaptado ao Grupo Muscular Treinado ────
+  // ── Vídeo de Alongamento Pós-Treino Adaptado ao Grupo Muscular Realmente Treinado ────
   const postWorkoutStretchVideo = useMemo(() => {
     const stretchVideos = YOUTUBE_VIDEOS.filter((v) => v.categoria === 'Mobilidade');
     if (stretchVideos.length === 0) return YOUTUBE_VIDEOS[0];
 
-    const lastToday = todayWorkouts[0];
-    const combinedText = `${lastToday?.treinoTitulo || ''} ${lastToday?.foco || ''} ${lastToday?.categoria || ''} ${lastToday?.tipo || ''}`.toLowerCase();
-    const tId = (lastToday?.treinoId || '').toLowerCase();
+    if (!todayWorkouts || todayWorkouts.length === 0) {
+      return stretchVideos.find((v) => v.stretchTarget === 'fullbody') || stretchVideos[0];
+    }
+
+    // Garantir que analisamos o treino MAIS RECENTE de hoje (não o sugerido pela app!)
+    const sortedToday = [...todayWorkouts].sort(
+      (a, b) => new Date(b.data || b.date || 0) - new Date(a.data || a.date || 0)
+    );
+    const lastToday = sortedToday[0];
+    const exercisesText = Array.isArray(lastToday?.exerciciosFeitos)
+      ? lastToday.exerciciosFeitos.join(' ')
+      : '';
+    const combinedText = `${lastToday?.treinoTitulo || ''} ${lastToday?.foco || ''} ${lastToday?.categoria || ''} ${lastToday?.tipo || ''} ${exercisesText}`.toLowerCase();
+    const detectedFocus = classifyWorkoutFocus(lastToday);
 
     let desiredStretch = 'fullbody';
     if (
-      tId === 'treino-1' ||
-      tId === 'treino-2' ||
+      detectedFocus === 'quads' ||
+      detectedFocus === 'glutes' ||
+      lastToday?.targetArea === 'quads' ||
+      lastToday?.targetArea === 'glutes' ||
       combinedText.includes('quad') ||
       combinedText.includes('perna') ||
       combinedText.includes('glúteo') ||
@@ -458,13 +471,20 @@ export default function HomeView({
       combinedText.includes('booty') ||
       combinedText.includes('lower') ||
       combinedText.includes('leg') ||
+      combinedText.includes('hip thrust') ||
+      combinedText.includes('rdl') ||
+      combinedText.includes('squat') ||
       combinedText.includes('caminhada') ||
       combinedText.includes('corrida') ||
-      combinedText.includes('spinning')
+      combinedText.includes('spinning') ||
+      combinedText.includes('elíptica') ||
+      combinedText.includes('eliptica') ||
+      combinedText.includes('escadas')
     ) {
       desiredStretch = 'lower';
     } else if (
-      tId === 'treino-3' ||
+      detectedFocus === 'upper' ||
+      lastToday?.targetArea === 'upper' ||
       combinedText.includes('superior') ||
       combinedText.includes('upper') ||
       combinedText.includes('costas') ||
@@ -472,9 +492,25 @@ export default function HomeView({
       combinedText.includes('braço') ||
       combinedText.includes('arm') ||
       combinedText.includes('back') ||
-      combinedText.includes('peito')
+      combinedText.includes('peito') ||
+      combinedText.includes('bícep') ||
+      combinedText.includes('trícep') ||
+      combinedText.includes('bicep') ||
+      combinedText.includes('tricep') ||
+      combinedText.includes('remo')
     ) {
       desiredStretch = 'upper';
+    }
+
+    // Se o treino de hoje foi explicitamente Full Body / Core / Pilates, manter alongamento de corpo todo
+    if (
+      lastToday?.targetArea === 'fullbody' ||
+      lastToday?.targetArea === 'fullCore' ||
+      combinedText.includes('full body') ||
+      combinedText.includes('corpo todo') ||
+      combinedText.includes('pilates')
+    ) {
+      desiredStretch = 'fullbody';
     }
 
     return (

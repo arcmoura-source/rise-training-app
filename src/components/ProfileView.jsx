@@ -341,6 +341,7 @@ export default function ProfileView({
     ondeTreina: profile.ondeTreina || 'both', // 'both' | 'home' | 'gym'
     diasSemanaAlvo: profile.diasSemanaAlvo || 4,
     nivel: profile.nivel || 'Intermédio',
+    lowImpact: Boolean(profile.lowImpact),
   });
 
   const popularObjectives = [
@@ -360,6 +361,7 @@ export default function ProfileView({
       massaMuscular: parseFloat(formData.massaMuscular) || profile.massaMuscular,
       altura: parseFloat(formData.altura) || profile.altura,
       diasSemanaAlvo: parseInt(formData.diasSemanaAlvo) || profile.diasSemanaAlvo,
+      lowImpact: Boolean(formData.lowImpact),
     });
     setIsEditing(false);
   };
@@ -639,6 +641,33 @@ export default function ProfileView({
               </div>
             </div>
 
+            {/* Preferência Low Impact */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={formData.lowImpact}
+              onClick={() => setFormData({ ...formData, lowImpact: !formData.lowImpact })}
+              className={`w-full p-3 rounded-2xl border flex items-center justify-between gap-3 text-left transition ${
+                formData.lowImpact
+                  ? 'bg-roseGold-50 border-roseGold-400 text-roseGold-700'
+                  : 'bg-cream-50 border-sand-200 text-sand-500 hover:bg-cream-100'
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <span className="text-xs font-bold block truncate">Treino Low Impact</span>
+                <span className="text-[10px] text-sand-400 block">
+                  Sem saltos nem exercícios de alto impacto articular
+                </span>
+              </div>
+              <span
+                className={`w-10 h-6 rounded-full p-0.5 transition flex items-center shrink-0 ${
+                  formData.lowImpact ? 'bg-roseGold-400 justify-end' : 'bg-sand-200 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+              </span>
+            </button>
+
             {/* Biometria (Idade, Peso, Massa Muscular, Altura) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <div>
@@ -739,6 +768,42 @@ export default function ProfileView({
                 </div>
               </div>
             </div>
+
+            {/* Low Impact Quick Toggle */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={Boolean(profile.lowImpact)}
+              onClick={() => {
+                const nextVal = !profile.lowImpact;
+                setFormData((prev) => ({ ...prev, lowImpact: nextVal }));
+                onUpdateProfile({ ...profile, lowImpact: nextVal });
+              }}
+              className={`w-full rounded-2xl p-3 border flex items-center justify-between gap-3 text-left transition ${
+                profile.lowImpact
+                  ? 'bg-roseGold-50 border-roseGold-300'
+                  : 'bg-cream-50 border-sand-100 hover:bg-cream-100'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="w-8 h-8 rounded-xl bg-roseGold-100 text-roseGold-600 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-[9px] font-bold text-sand-400 uppercase block">Preferência de Impacto</span>
+                  <span className="text-xs font-bold text-sand-500 block truncate">
+                    {profile.lowImpact ? 'Low Impact ativo (sem saltos)' : 'Normal (inclui saltos/pliometria)'}
+                  </span>
+                </div>
+              </div>
+              <span
+                className={`w-10 h-6 rounded-full p-0.5 transition flex items-center shrink-0 ${
+                  profile.lowImpact ? 'bg-roseGold-400 justify-end' : 'bg-sand-200 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+              </span>
+            </button>
 
             {/* Biometric Numbers */}
             <div className="grid grid-cols-3 gap-2 text-center">
