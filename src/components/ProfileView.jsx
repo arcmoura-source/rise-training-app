@@ -16,6 +16,12 @@ import {
   isFirebaseSessionActive,
 } from '../services/googleAuth';
 import {
+  getSavedStravaAccount,
+  startStravaConnect,
+  disconnectStravaAccount,
+  syncStravaActivities,
+} from '../services/strava';
+import {
   User,
   Activity,
   Calendar,
@@ -90,6 +96,9 @@ export default function ProfileView({
   const [isExporting, setIsExporting] = useState(false);
   const [googleAccount, setGoogleAccount] = useState(() => getSavedGoogleAccount());
   const [isGoogleConnecting, setIsGoogleConnecting] = useState(false);
+  const [stravaAccount, setStravaAccount] = useState(() => getSavedStravaAccount());
+  const [isStravaSyncing, setIsStravaSyncing] = useState(false);
+  const [stravaStatus, setStravaStatus] = useState(null);
   const [lastSyncTime, setLastSyncTime] = useState(() => getLastAutoSyncTime());
 
   useEffect(() => {
@@ -286,6 +295,53 @@ export default function ProfileView({
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const handleConnectStrava = async () => {
+    setIsStravaSyncing(true);
+    setStravaStatus(null);
+    try {
+      await startStravaConnect();
+    } catch (err) {
+      setStravaStatus({
+        type: 'error',
+        message: err?.message || 'Não foi possível iniciar a ligação com o Strava.',
+      });
+      setIsStravaSyncing(false);
+    }
+  };
+
+  const handleSyncStrava = async () => {
+    setIsStravaSyncing(true);
+    setStravaStatus({ type: 'info', message: 'A importar atividades do Strava...' });
+    try {
+      const res = await syncStravaActivities(profile?.id, profile?.peso || 58);
+      if (res.addedCount > 0) {
+        triggerAutoSyncToGoogleDrive(500);
+        setStravaStatus({
+          type: 'success',
+          message: `${res.addedCount} atividade(s) importada(s) do Strava com sucesso! 🎉`,
+        });
+      } else {
+        setStravaStatus({
+          type: 'info',
+          message: 'Todas as tuas atividades recentes do Strava já estão sincronizadas.',
+        });
+      }
+    } catch (err) {
+      setStravaStatus({
+        type: 'error',
+        message: err?.message || 'Erro ao importar atividades do Strava.',
+      });
+    } finally {
+      setIsStravaSyncing(false);
+    }
+  };
+
+  const handleDisconnectStrava = () => {
+    disconnectStravaAccount();
+    setStravaAccount(null);
+    setStravaStatus({ type: 'info', message: 'Conta Strava desligada.' });
   };
 
   const handleDisconnectGoogle = () => {
@@ -1145,6 +1201,79 @@ export default function ProfileView({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* ── INTEGRAÇÃO STRAVA (RELÓGIO & SAMSUNG HEALTH VIA STRAVA) ── */}
+              <div className="p-4 rounded-3xl border bg-orange-50/50 border-orange-200/80 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#FC4C02] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
+                      S
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-extrabold text-sand-600 block truncate">
+                        Strava • Apps & Relógios
+                      </span>
+                      <span className="text-[10px] text-sand-400 block truncate">
+                        Importa corridas, caminhadas, bike e Samsung Health via Strava
+                      </span>
+                    </div>
+                  </div>
+                  {stravaAccount && (
+                    <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2.5 py-0.5 rounded-full border border-orange-200 shrink-0">
+                      Ligado ✓
+                    </span>
+                  )}
+                </div>
+
+                {stravaStatus && (
+                  <div
+                    className={`p-2.5 rounded-xl text-[11px] font-medium ${
+                      stravaStatus.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : stravaStatus.type === 'info'
+                        ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                        : 'bg-rose-50 text-rose-800 border border-rose-200'
+                    }`}
+                  >
+                    {stravaStatus.message}
+                  </div>
+                )}
+
+                {stravaAccount ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between p-2.5 rounded-2xl bg-white border border-orange-200/80">
+                      <span className="text-xs font-bold text-sand-600 truncate">
+                        {stravaAccount.athlete?.name || 'Atleta Strava'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleDisconnectStrava}
+                        className="text-[10px] font-bold text-sand-400 hover:text-rose-500 px-2 py-1 rounded-lg transition shrink-0"
+                      >
+                        Desligar
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSyncStrava}
+                      disabled={isStravaSyncing}
+                      className="w-full py-2.5 px-4 rounded-2xl bg-[#FC4C02] hover:bg-[#e04302] text-white text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isStravaSyncing ? 'animate-spin' : ''}`} />
+                      <span>{isStravaSyncing ? 'A importar do Strava...' : 'Importar Atividades do Strava'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleConnectStrava}
+                    disabled={isStravaSyncing}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-[#FC4C02] hover:bg-[#e04302] text-white text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <span>{isStravaSyncing ? 'A abrir Strava...' : 'Ligar ao Strava'}</span>
+                  </button>
+                )}
               </div>
 
               {/* Sair do Perfil / Trocar de Utilizador */}

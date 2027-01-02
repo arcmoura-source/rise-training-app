@@ -23,6 +23,7 @@ import {
   addWorkoutHistory,
 } from './services/storage';
 import { triggerAutoSyncToGoogleDrive, initFirebaseSyncListener, requestGoogleLogin, syncWithGoogleDrive } from './services/googleAuth';
+import { handleStravaCallbackIfPresent, syncStravaActivities } from './services/strava';
 
 export default function App() {
   const FALLBACK_TEMP_PROFILE = {
@@ -127,6 +128,19 @@ export default function App() {
     };
     window.addEventListener('fit_needs_reauth', handleNeedsReauth);
     window.addEventListener('fit_google_auth_changed', handleAuthChanged);
+
+    // Processar callback OAuth do Strava se acabou de regressar da autorização
+    handleStravaCallbackIfPresent()
+      .then((stravaAcc) => {
+        if (stravaAcc) {
+          return syncStravaActivities(profile?.id, profile?.peso || 58).then(() => {
+            triggerAutoSyncToGoogleDrive(500);
+          });
+        }
+      })
+      .catch((err) => {
+        console.warn('Strava callback warning:', err);
+      });
 
     // Sincronização automática em segundo plano pouco depois de iniciar a app
     const timer = setTimeout(() => {

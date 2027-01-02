@@ -322,16 +322,18 @@ export const getHistory = (targetProfileId) => {
   }
 };
 
+export const saveHistory = (historyList, targetProfileId) => {
+  const activeId = targetProfileId || localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) || 'perfil-rita';
+  const key = activeId === 'perfil-rita' ? STORAGE_KEYS.HISTORY : 'fit_history_' + activeId;
+  localStorage.setItem(key, JSON.stringify(historyList));
+  return historyList;
+};
+
 export const addWorkoutHistory = (entry, targetProfileId) => {
   const activeId = targetProfileId || localStorage.getItem(STORAGE_KEYS.ACTIVE_PROFILE_ID) || 'perfil-rita';
   const current = getHistory(activeId);
   const updated = [entry, ...current];
-  if (activeId === 'perfil-rita') {
-    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
-  } else {
-    localStorage.setItem('fit_history_' + activeId, JSON.stringify(updated));
-  }
-  return updated;
+  return saveHistory(updated, activeId);
 };
 
 export const getChatMessages = (profileName, targetProfileId) => {
